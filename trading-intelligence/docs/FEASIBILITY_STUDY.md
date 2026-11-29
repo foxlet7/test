@@ -177,3 +177,18 @@ publicly reachable sources. These sources were tested from the server on 2026-11
 
 **Cost under this plan:** data 0 SAR. The cloud server (~40–75 SAR/month) and an optional AI
 text service remain.
+
+## 9. Deployment on the investor's laptop (investor decision, 2026-11-29)
+
+No cloud server for now. The whole system runs on the investor's personal laptop with Docker.
+
+- **Total running cost: 0 SAR** (free data, own hardware). An optional AI text service may be added later.
+- **No public exposure.** The dashboard is served only on the laptop (`localhost`). Telegram
+  alerts still reach the phone, because the bot connects *out* to Telegram and needs no open port.
+- **Limits accepted:** the system runs only while the laptop is on, awake and online. Sleep,
+  shutdown, updates or Wi-Fi loss stop monitoring. Mitigations:
+  - a heartbeat message on Telegram when the system starts and stops;
+  - an alert when a data feed goes stale;
+  - catch-up processing of missed daily bars on restart;
+  - power settings that keep the laptop awake while plugged in.
+- **Moving to a VPS later** needs no code changes, because the same Docker Compose stack runs on both.

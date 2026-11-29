@@ -11,6 +11,13 @@
 
 ## Infrastructure
 
+**Current target: the investor's laptop.** All services bind to `127.0.0.1`. No ports are opened to
+the internet, and Caddy, TLS and the firewall rules below apply only if the system later moves to a VPS.
+Secrets live in a local `.env` file excluded from git. Database backups are copied to an external
+drive or a personal cloud folder.
+
+### If later moved to a VPS
+
 - SSH key authentication only. Password login and root login are disabled.
 - Firewall (ufw / provider firewall) allows only 22, from a restricted IP if possible, plus 80
   and 443.

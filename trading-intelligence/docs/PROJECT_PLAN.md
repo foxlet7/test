@@ -8,7 +8,7 @@ acceptance criteria and a demonstration.
 | # | Milestone | Acceptance criteria (summary) | Status |
 |---|---|---|---|
 | M1 | Feasibility, provider research, architecture, costs | Docs approved by the investor | **Waiting for approval** |
-| M2 | Cloud environment + database | VPS hardened per SECURITY.md. Compose stack healthy. Migrations applied. Backup and restore tested | Not started |
+| M2 | Local environment + database (laptop) | One-command Docker Compose start on the laptop. Services bound to localhost. Migrations applied. Backup and restore to an external drive or cloud folder tested | Not started |
 | M3 | Market-data connectors | SAHMK + Massive + Twelve Data + EDGAR adapters pass recorded-fixture tests **and** a live smoke test. Calendars for XSAU/US. Gap and freshness detection | Not started |
 | M4 | Analysis (technical, fundamental, quant, news) | Indicators match reference values. Agents return schema-valid observations or abstain | Not started |
 | M5 | Strategy engine + agents + coordinator | Strategies S1/S2 produce candidates on historical data deterministically | Not started |
@@ -27,7 +27,7 @@ acceptance criteria and a demonstration.
 | M1-01 | Investor approves the cost-tiered plan | Blocked (investor) |
 | M1-02 | Investor confirms brokers (Tadawul, US) | Blocked (investor) |
 | M1-03 | Investor approves RISK_POLICY v0.1 | Blocked (investor) |
-| M1-04 | Choose VPS provider and region, with verified pricing | Pending |
+| M1-04 | ~~Choose VPS~~. Dropped: runs on the investor's laptop. Need laptop OS and specs | Blocked (investor) |
 | M1-05 | Ask Sahm Capital and Al Rajhi Capital in writing about APIs | Blocked (investor sends) |
 | M1-06 | Check IBKR US-account eligibility for Saudi residents on the official page | Pending |
 | M1-07 | Read SAHMK Developer Usage Terms + Commercial Usage Policy (retention after cancellation) | Pending |
@@ -52,3 +52,4 @@ acceptance criteria and a demonstration.
 | 2026-11-29 | Proposed: Tadawul intraday disabled | Cost, plus only 90 days of intraday history on SAHMK Pro |
 | 2026-11-29 | Proposed: no LIVE_AUTO mode in code | Advisory-only mandate |
 | 2026-11-29 | **Investor decision: no paid data. Free open sources only** (FEASIBILITY_STUDY §8) | Zero data cost. Swing trading on delayed daily data |
+| 2026-11-29 | **Investor decision: run on the personal laptop, no cloud server** (FEASIBILITY_STUDY §9) | Zero running cost. VPS possible later with the same stack |
