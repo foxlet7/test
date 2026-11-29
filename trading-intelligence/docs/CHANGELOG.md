@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.0] - 2026-11-29
+### Added
+- Milestone 3: free market-data collection.
+  - Yahoo adapter (daily history, quotes) with rate limiting, retries, Retry-After and backoff.
+  - US (XNYS) and Saudi (XSAU) trading calendars, verified against 2026 announcements.
+  - Validation: no unfinished bars, OHLC sanity, Saudi ±10% limit, zero-volume placeholders,
+    duplicates, calendar gaps.
+  - Collector worker container: verifies the universe, catches up after the laptop was off,
+    daily updates after each close, 5-minute quotes while a market is open, heartbeat.
+  - Migration 0002: NYSE Arca, security metadata, append-only data-quality events.
+  - API: /api/markets/status, /api/securities, /api/securities/{mic}/{symbol}/daily, /api/data/health.
+- Default universe: 40 US stocks + SPY/QQQ benchmarks, 20 Saudi stocks (all verified live).
+### Fixed
+- start.bat left an empty database password in .env.
+
 ## [0.1.0] - 2026-11-29
 ### Added
 - Milestone 2: local Docker stack (TimescaleDB, Redis, FastAPI) bound to 127.0.0.1.

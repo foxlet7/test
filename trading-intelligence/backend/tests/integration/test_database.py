@@ -34,7 +34,7 @@ def test_reference_data_seeded(engine):
     with engine.connect() as c:
         mics = set(c.execute(text("SELECT mic FROM exchanges")).scalars())
         brokers = set(c.execute(text("SELECT broker FROM accounts WHERE kind='REAL'")).scalars())
-    assert mics == {"XNAS", "XNYS", "XSAU"}
+    assert mics == {"XNAS", "XNYS", "ARCX", "XSAU"}
     assert brokers == {"Al Rajhi Capital"}
 
 

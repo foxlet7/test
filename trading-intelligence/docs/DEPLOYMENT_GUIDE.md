@@ -36,7 +36,19 @@ and never commit it to git.
 | `redis` | Queue and cache | 384 MB |
 | `api` | FastAPI backend. Applies database migrations on start | 768 MB |
 
-Workers (price collection, analysis, Telegram) are added in Milestones 3–8.
+| `collector` | Downloads prices from free sources, checks them, stores them | 768 MB |
+
+On the first start the collector downloads 10 years of daily prices for the 62 default stocks.
+That takes about 2–5 minutes, then it keeps everything up to date on its own. Check progress at
+http://127.0.0.1:8000/api/securities and http://127.0.0.1:8000/api/data/health.
+
+## Updating to a new version
+
+1. Double-click `stop.bat`.
+2. Extract the new zip **into the same place**, choosing "Replace" for existing files. Your
+   `.env` file is not in the zip, so your password and data are kept. **Never delete `.env`**:
+   the database was created with that password.
+3. Double-click `start.bat`. It rebuilds what changed and applies database updates automatically.
 
 ## Verification status
 

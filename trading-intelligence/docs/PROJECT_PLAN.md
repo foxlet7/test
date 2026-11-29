@@ -9,7 +9,7 @@ acceptance criteria and a demonstration.
 |---|---|---|---|
 | M1 | Feasibility, provider research, architecture, costs | Docs approved by the investor | **Done** (approved 2026-11-29) |
 | M2 | Local environment + database (laptop) | One-command Docker Compose start on the laptop. Services bound to localhost. Migrations applied. Backup and restore to an external drive or cloud folder tested | **Done on Linux. Windows scripts untested** |
-| M3 | Market-data connectors | SAHMK + Massive + Twelve Data + EDGAR adapters pass recorded-fixture tests **and** a live smoke test. Calendars for XSAU/US. Gap and freshness detection | Not started |
+| M3 | Market-data connectors (free sources) | Free-source adapter passes recorded-fixture tests **and** a live smoke test. Calendars for XSAU/US. Gap and freshness detection | **Mostly done**: Yahoo daily + quotes, calendars, validation, collector worker. Open: M3-04, M3-05, M3-06 |
 | M4 | Analysis (technical, fundamental, quant, news) | Indicators match reference values. Agents return schema-valid observations or abstain | Not started |
 | M5 | Strategy engine + agents + coordinator | Strategies S1/S2 produce candidates on historical data deterministically | Not started |
 | M6 | Deterministic risk engine | 100% branch coverage on risk rules. Property tests (size never exceeds budget) | Not started |
@@ -36,6 +36,15 @@ acceptance criteria and a demonstration.
 | M1-10 | Confirm Twelve Data XSAU plan level and delay | Pending |
 | M1-11 | Check SAHMK event endpoint availability by plan | Pending |
 | M1-12 | Al Rajhi actual fees: need one contract note from the investor. Conservative default meanwhile | Blocked (investor) |
+
+### M3 open items
+
+| ID | Task | Status |
+|---|---|---|
+| M3-04 | Second free source for cross-checking prices (Twelve Data Basic, free key). Until then all data stays UNVERIFIED | Blocked (investor creates a free key) |
+| M3-05 | Saudi calendar corrections from cross-stock agreement (past one-off holidays) | Pending |
+| M3-06 | Telegram alert when the collector or provider is down (with M8 notifications) | Pending |
+| M3-07 | SEC EDGAR filings and Saudi news (Argaam RSS) collectors, moved to M4 with news analysis | Moved |
 
 ### Completed
 

@@ -1,5 +1,43 @@
 # Testing Report
 
+## Milestone 3 (price collectors): 2026-11-29
+
+**Automated: 54 passed, 0 failed** (unit + integration), plus **2 live tests passed** against the
+real provider (`pytest -m live`).
+
+| Area | What is proven |
+|---|---|
+| Calendars | Saudi Eid al-Fitr 2026 and National Day 2026 match the exchange's announcements. Sun–Thu week, 10:00–15:00 Riyadh. US Thanksgiving closure and 13:00 early close. US hours shown as 17:30–00:00 Riyadh in winter |
+| Unfinished bars | Today's bar is **never stored** until 30 minutes after the session closes (tested with a real response recorded mid-session) |
+| Provider handling | 429 with Retry-After honoured. Exponential backoff on 5xx. Gives up after 4 retries. 404 not retried. Error payloads rejected |
+| Validation | Inconsistent OHLC dropped. Saudi moves beyond the ±10% limit flagged. Split days exempt. Duplicates, zero volume and calendar gaps reported |
+| Collector (integration) | Universe verification. Idempotent daily backfill. Corporate actions stored. Quotes polled only while a market is open. Provider outage recorded as DOWN |
+
+**Live end-to-end run (real provider, 2026-11-29 11:51 UTC):**
+
+| Step | Result |
+|---|---|
+| Verify universe | 62 / 62 symbols confirmed (name, exchange, currency) |
+| US daily history (10 years) | 42 symbols, 105,588 bars, **0 data-quality warnings** |
+| Saudi daily history (10 years) | 20 symbols, 46,160 bars, 1,819 warnings (below) |
+| Saudi live quotes | 20 / 20 |
+| Duration | 1 min 57 s |
+
+**What the Saudi warnings showed (real findings about the free data):**
+
+1. **Placeholder rows:** 1,563 bars with zero volume and open = high = low = close on normal
+   trading days (e.g. Aramco on Thu 25 Sep 2025). That is about 2.8% of recent Saudi bars.
+   They are kept, marked SUSPECT, and must be excluded by every strategy.
+2. **Calendar library gaps, not data gaps:** the same dates are "missing" or "unexpected" for
+   *every* Saudi stock: one-off holidays such as 23 Nov 2022 (World Cup holiday) and Eid dates in
+   2021–2025 that the calendar library has slightly wrong. The 2026 calendar was verified
+   correct. Backlog M3-05 adds a correction based on agreement across stocks.
+3. **Empty row from the provider:** Sun 15 Nov 2026 came back empty for 2222 and was reported as
+   a gap.
+4. 10 large one-day moves beyond the ±10% Saudi limit were flagged SUSPECT.
+5. Saudi bars before 2021 can't be checked against trading days (the calendar starts in 2021)
+   and are labelled PRE_CALENDAR.
+
 ## Milestone 2: 2026-11-29
 
 Environment: Linux build server, Docker 29.9.3, images `timescale/timescaledb:2.17.2-pg16`,

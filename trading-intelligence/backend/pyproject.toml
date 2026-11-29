@@ -16,14 +16,20 @@ dependencies = [
     "psycopg[binary]==3.2.3",
     "alembic==1.14.0",
     "redis==5.2.1",
+    "httpx==0.28.1",
+    "exchange_calendars==4.13.2",
 ]
 
 [project.optional-dependencies]
-test = ["pytest==8.3.4", "httpx==0.28.1"]
+test = ["pytest==8.3.4"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["integration: needs the running database and redis"]
+markers = [
+    "integration: needs the running database and redis",
+    "live: calls the real data provider over the internet",
+]
+addopts = "-m 'not live'"
