@@ -146,3 +146,34 @@ Trading costs, illustrative:
 4. **Approve the starting risk settings** in RISK_POLICY.md.
 5. **Choose a VPS provider and region**.
 6. **Authorise free-tier sign-ups** (SAHMK Free, Twelve Data Basic, Massive Basic, Telegram bot) so integrations can be tested against real providers.
+
+## 8. Revised plan: zero-cost open sources (investor decision, 2026-11-29)
+
+The investor declined paid data subscriptions. The system will collect data only from free,
+publicly reachable sources. These sources were tested from the server on 2026-11-29:
+
+| Need | Free source | Test result |
+|---|---|---|
+| Tadawul prices + history | Yahoo Finance chart endpoint (`2222.SR` style symbols) | **Works.** Aramco returned 1,247 daily bars (about 5 years), SAR, Asia/Riyadh |
+| US prices + history | Yahoo Finance; Twelve Data Basic (free key); Massive Basic (free key) | Yahoo **works** (AAPL). Others need a free sign-up |
+| Saudi news | Argaam RSS | **Reachable** (HTTP 200) |
+| Saudi official announcements | saudiexchange.sa | **Blocks automated access** (HTTP 403). Not scraped |
+| US filings | SEC EDGAR (official, free) | **Works** |
+| Economic and central-bank news | Public RSS feeds (SAMA, US Federal Reserve, others) | To be tested in M3 |
+| Stooq | stooq.com CSV | Returned no data. Not used |
+
+**Limits the investor accepts with this choice:**
+
+1. **Yahoo Finance has no official public API.** The endpoint is unofficial and has no service
+   guarantee. It can change or block requests without notice, and Yahoo's terms restrict
+   automated use. The system treats it as best effort: it cross-checks prices against a second
+   free source and stops BUY signals when the feed fails.
+2. **Free prices are delayed** (usually about 15–20 minutes). That is acceptable for swing
+   trading on daily bars. It is **not** acceptable for intraday trading, so intraday stays
+   disabled.
+3. **No guaranteed accuracy or corporate-action adjustment.** Splits and dividends are checked
+   against announcements, and suspicious bars are flagged.
+4. Sites that block automated access, or whose terms forbid it, are not scraped.
+
+**Cost under this plan:** data 0 SAR. The cloud server (~40–75 SAR/month) and an optional AI
+text service remain.

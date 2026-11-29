@@ -51,3 +51,4 @@ acceptance criteria and a demonstration.
 | 2026-11-29 | Proposed: Tier 0 data until backtests pass | Real-time Tadawul (573.85 SAR/month incl. VAT) is about 11.5% of capital per month |
 | 2026-11-29 | Proposed: Tadawul intraday disabled | Cost, plus only 90 days of intraday history on SAHMK Pro |
 | 2026-11-29 | Proposed: no LIVE_AUTO mode in code | Advisory-only mandate |
+| 2026-11-29 | **Investor decision: no paid data. Free open sources only** (FEASIBILITY_STUDY §8) | Zero data cost. Swing trading on delayed daily data |
