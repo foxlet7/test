@@ -192,3 +192,19 @@ No cloud server for now. The whole system runs on the investor's personal laptop
   - catch-up processing of missed daily bars on restart;
   - power settings that keep the laptop awake while plugged in.
 - **Moving to a VPS later** needs no code changes, because the same Docker Compose stack runs on both.
+
+## 10. Investor answers (2026-11-29)
+
+| Item | Answer | Design consequence |
+|---|---|---|
+| Laptop | Windows, 16 GB RAM | Docker Desktop on WSL 2. Memory budget about 4–6 GB for the stack (Postgres, Redis, API, workers, UI). One-click start/stop scripts (`start.bat` / `stop.bat`) |
+| Risk budget | "Lightly flexible" | Default 0.5% per trade (25 SAR), adjustable in Settings up to a **hard ceiling of 1% (50 SAR)**. The 2% daily loss limit stays fixed. Changes are logged |
+| Broker | **Al Rajhi Capital** | Manual execution only (no retail API found). Fee model configured for Al Rajhi |
+
+**Al Rajhi Capital fees:** the official fee page rejects automated access (HTTP 403 / "Request
+Rejected"), so the exact rate is not verified. The CMA publishes a share-trading commission of
+0.00105 (10.5 bps) as a maximum that brokers may reduce [S]. Until the investor provides a real
+trade confirmation (contract note), the system uses a **conservative assumption of 0.155% per side
++ 15% VAT on the commission**, a published rate of another Saudi broker [S]. Fees are a setting,
+not hard-coded. US-market fees through Al Rajhi are unknown [?].
+

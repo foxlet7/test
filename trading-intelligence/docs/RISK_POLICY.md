@@ -16,8 +16,8 @@ bump and a config migration that the investor approves.
 ## 2. Per-trade risk
 
 - Risk per trade = (entry − stop) × quantity + estimated round-trip fees + slippage.
-- **Start at 0.5% of equity (25 SAR).** It may be raised to at most 1.0% (50 SAR) only after
-  Milestone 9 passes, and only by an investor decision.
+- **Default 0.5% of equity (25 SAR).** The investor may adjust it in Settings up to a **hard ceiling
+  of 1.0% (50 SAR)**. Every change is audit-logged. The system never changes it on its own.
 - Quantity = floor(risk budget ÷ per-share risk including costs), capped by the exposure and
   liquidity rules below. If the result is 0, the outcome is **NO TRADE**.
 - The stop must be defined before entry. A stop may be moved toward the price, never away from it.

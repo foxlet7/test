@@ -24,10 +24,10 @@ acceptance criteria and a demonstration.
 
 | ID | Task | Status |
 |---|---|---|
-| M1-01 | Investor approves the cost-tiered plan | Blocked (investor) |
-| M1-02 | Investor confirms brokers (Tadawul, US) | Blocked (investor) |
-| M1-03 | Investor approves RISK_POLICY v0.1 | Blocked (investor) |
-| M1-04 | ~~Choose VPS~~. Dropped: runs on the investor's laptop. Need laptop OS and specs | Blocked (investor) |
+| M1-01 | ~~Cost tiers~~. Resolved: free open sources only | Done |
+| M1-02 | Broker confirmed: Al Rajhi Capital | Done |
+| M1-03 | Risk: 0.5% default, adjustable to a 1% ceiling. 2% daily limit | Done |
+| M1-04 | Runs on the investor's laptop: Windows, 16 GB | Done |
 | M1-05 | Ask Sahm Capital and Al Rajhi Capital in writing about APIs | Blocked (investor sends) |
 | M1-06 | Check IBKR US-account eligibility for Saudi residents on the official page | Pending |
 | M1-07 | Read SAHMK Developer Usage Terms + Commercial Usage Policy (retention after cancellation) | Pending |
@@ -35,7 +35,7 @@ acceptance criteria and a demonstration.
 | M1-09 | Find the Twelve Data Basic real-time US source | Pending |
 | M1-10 | Confirm Twelve Data XSAU plan level and delay | Pending |
 | M1-11 | Check SAHMK event endpoint availability by plan | Pending |
-| M1-12 | Collect actual broker fee schedules (Tadawul + US + FX) | Blocked (investor) |
+| M1-12 | Al Rajhi actual fees: need one contract note from the investor. Conservative default meanwhile | Blocked (investor) |
 
 ### Completed
 
