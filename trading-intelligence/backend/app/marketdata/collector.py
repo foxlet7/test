@@ -44,10 +44,26 @@ def history_range(last: date | None, today: date) -> str:
 
 
 class Collector:
-    def __init__(self, engine: Engine, client: YahooClient, now: Callable[[], datetime] = lambda: datetime.now(UTC)):
+    def __init__(
+        self,
+        engine: Engine,
+        client: YahooClient,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        heartbeat: Callable[[], None] = lambda: None,
+    ):
         self.engine = engine
         self.client = client
         self.now = now
+        self.heartbeat = heartbeat  # called after every symbol, so long jobs still show "alive"
+
+    @staticmethod
+    def _fail(res: JobResult, symbol: str, exc: Exception) -> None:
+        """One bad symbol must never stop the others."""
+        res.failed += 1
+        msg = str(exc) if isinstance(exc, ProviderError) else f"{symbol}: {type(exc).__name__}: {exc}"
+        res.errors.append(msg[:300])
+        if not isinstance(exc, ProviderError):
+            log.exception("unexpected error for %s", symbol)
 
     def _finish(self, job: str, res: JobResult, started: float) -> JobResult:
         with self.engine.begin() as conn:
@@ -65,12 +81,12 @@ class Collector:
         for e in seed_entries():
             if e["symbol"] in done:
                 continue
+            self.heartbeat()
             probe_mic = MARKETS[e["market"]][0]
             try:
                 meta = self.client.meta(probe_mic, e["symbol"])
-            except ProviderError as exc:
-                res.failed += 1
-                res.errors.append(str(exc))
+            except Exception as exc:
+                self._fail(res, e["symbol"], exc)
                 continue
             mic = EXCHANGE_NAME_TO_MIC.get(meta.get("fullExchangeName", ""))
             expected_currency = "SAR" if e["market"] == "SA" else "USD"
@@ -95,12 +111,12 @@ class Collector:
         with self.engine.connect() as conn:
             secs = store.active_securities(conn, MARKETS[market])
         for sec in secs:
+            self.heartbeat()
             try:
                 self._update_one(sec, target.day, now, res)
                 res.ok += 1
-            except ProviderError as exc:
-                res.failed += 1
-                res.errors.append(str(exc))
+            except Exception as exc:
+                self._fail(res, sec["symbol"], exc)
         return self._finish(f"daily[{market}]", res, started)
 
     def _update_one(self, sec: dict, target_day: date, now: datetime, res: JobResult) -> None:
@@ -134,11 +150,11 @@ class Collector:
         with self.engine.connect() as conn:
             secs = store.active_securities(conn, MARKETS[market])
         for sec in secs:
+            self.heartbeat()
             try:
                 q = self.client.quote(sec["mic"], sec["symbol"], self.now())
-            except ProviderError as exc:
-                res.failed += 1
-                res.errors.append(str(exc))
+            except Exception as exc:
+                self._fail(res, sec["symbol"], exc)
                 continue
             with self.engine.begin() as conn:
                 store.insert_quote(conn, sec["id"], q, SOURCE)

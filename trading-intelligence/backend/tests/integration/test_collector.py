@@ -102,3 +102,35 @@ def test_provider_down_is_recorded(monkeypatch, collector):
     res = collector.poll_quotes("SA")
     assert res.status == "DOWN"
     assert count("SELECT status FROM provider_health ORDER BY ts DESC LIMIT 1") == "DOWN"
+
+
+def test_one_bad_symbol_does_not_block_others(collector):
+    """A non-JSON reply (e.g. an HTML page) for one symbol must not stop the rest."""
+    collector.seed_universe()
+
+    def flaky(req):
+        if req.url.path.endswith("/2222.SR"):
+            return httpx.Response(200, text="<html>consent page</html>")
+        return handler(req)
+
+    beats = []
+    collector.client = YahooClient(httpx.Client(transport=httpx.MockTransport(flaky)), min_interval_s=0, sleep=lambda s: None)
+    collector.heartbeat = lambda: beats.append(1)
+    res = collector.poll_quotes("SA")
+    assert res.failed == 1 and "not JSON" in res.errors[0]
+    assert beats  # heartbeat kept going during the job
+
+
+def test_unexpected_exception_is_isolated(collector, monkeypatch):
+    collector.seed_universe()
+    calls = []
+
+    def boom(sec, target_day, now, res):
+        calls.append(sec["symbol"])
+        raise RuntimeError("unexpected")
+
+    monkeypatch.setattr(collector, "_update_one", boom)
+    from datetime import datetime as dt, UTC as utc
+    collector.now = lambda: dt(2026, 11, 30, 23, 0, tzinfo=utc)
+    res = collector.update_daily("US")
+    assert res.failed == len(calls) >= 1 and res.status == "DOWN"  # every symbol attempted, none blocked

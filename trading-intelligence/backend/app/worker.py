@@ -37,7 +37,13 @@ def main() -> None:
     signal.signal(signal.SIGINT, _stop)
     settings = get_settings()
     r = redis.Redis.from_url(settings.redis_url)
-    collector = Collector(get_engine(), YahooClient())
+    def beat() -> None:
+        try:
+            r.set(HEARTBEAT_KEY, datetime.now(UTC).isoformat(), ex=600)
+        except Exception:
+            log.warning("could not write heartbeat")
+
+    collector = Collector(get_engine(), YahooClient(), heartbeat=beat)
 
     collector.seed_universe()
     last_daily: dict[str, object] = {}
@@ -46,7 +52,7 @@ def main() -> None:
 
     while _running:
         now = datetime.now(UTC)
-        r.set(HEARTBEAT_KEY, now.isoformat(), ex=600)
+        beat()
         for market in MARKETS:
             try:
                 if due_for_daily(market, last_daily, now):

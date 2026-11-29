@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import redis
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
@@ -25,6 +25,11 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="AI Trading Intelligence", version=VERSION, lifespan=lifespan)
+
+
+@app.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    return RedirectResponse("/docs")
 
 
 @app.get("/health")

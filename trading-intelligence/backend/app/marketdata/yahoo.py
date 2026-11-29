@@ -68,7 +68,10 @@ class YahooClient:
                 status, err = None, f"{type(exc).__name__}"
             else:
                 if r.status_code == 200:
-                    body = r.json()
+                    try:
+                        body = r.json()
+                    except ValueError as exc:  # e.g. an HTML consent or error page
+                        raise ProviderError(f"{ysym}: response was not JSON") from exc
                     chart = body.get("chart") or {}
                     if chart.get("error"):
                         raise ProviderError(f"{ysym}: {chart['error']}")
