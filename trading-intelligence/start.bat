@@ -9,10 +9,14 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if not exist .env (
-  echo First start: creating .env with a random database password...
-  for /f %%p in ('powershell -NoProfile -Command "[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')"') do set PW=%%p
-  powershell -NoProfile -Command "(Get-Content .env.example) -replace 'change-me-to-a-long-random-password','%PW%' | Set-Content .env"
+REM Create .env on first start, and give it a random database password if it has none.
+REM Done in one PowerShell command, so no cmd variables are involved.
+powershell -NoProfile -Command "if (-not (Test-Path .env)) { Copy-Item .env.example .env }; $c = Get-Content .env; if ($c -match '^POSTGRES_PASSWORD=(change-me.*)?\s*$') { $pw = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'); $c -replace '^POSTGRES_PASSWORD=.*$', ('POSTGRES_PASSWORD=' + $pw) | Set-Content .env; Write-Host 'Created a random database password in .env' }"
+findstr /b /c:"POSTGRES_PASSWORD=" .env >nul
+if errorlevel 1 (
+  echo Could not set up the .env file. Please send this message to Claude.
+  pause
+  exit /b 1
 )
 
 echo Starting... the first start downloads and builds everything and can take several minutes.
