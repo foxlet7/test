@@ -3,7 +3,9 @@ from datetime import UTC, datetime
 
 import redis
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import JSONResponse, RedirectResponse
+from pathlib import Path
+
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
@@ -28,8 +30,9 @@ app = FastAPI(title="AI Trading Intelligence", version=VERSION, lifespan=lifespa
 
 
 @app.get("/", include_in_schema=False)
-def root() -> RedirectResponse:
-    return RedirectResponse("/docs")
+def home() -> FileResponse:
+    """Simple status page for the investor (the technical page stays at /docs)."""
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
 @app.get("/health")
@@ -166,3 +169,38 @@ def data_health() -> dict:
             ).mappings()
         ]
     return out
+
+
+@app.get("/api/overview")
+def overview() -> dict:
+    """Everything the status page shows, in one call."""
+    with get_engine().connect() as conn:
+        mode = get_mode(conn).value
+        rows = conn.execute(
+            text(
+                """
+                WITH last2 AS (
+                  SELECT c.security_id, c.ts, c.close,
+                         row_number() OVER (PARTITION BY c.security_id ORDER BY c.ts DESC) AS rn
+                  FROM candles c
+                  WHERE c.interval = '1d' AND c.quality <> 'SUSPECT' AND c.ts > now() - interval '30 days'
+                )
+                SELECT s.exchange_mic AS mic, s.symbol, s.name_en AS name, s.currency, s.is_benchmark AS benchmark,
+                       (SELECT count(*) FROM candles c WHERE c.security_id = s.id AND c.interval = '1d') AS daily_bars,
+                       l1.close AS last_close, (l1.ts AT TIME ZONE e.tz)::date AS last_session, l2.close AS prev_close,
+                       q.last AS live_price, q.ts AS live_ts
+                FROM securities s
+                JOIN exchanges e ON e.mic = s.exchange_mic
+                LEFT JOIN last2 l1 ON l1.security_id = s.id AND l1.rn = 1
+                LEFT JOIN last2 l2 ON l2.security_id = s.id AND l2.rn = 2
+                LEFT JOIN LATERAL (
+                  SELECT last, ts FROM quotes WHERE security_id = s.id AND ts > now() - interval '1 day'
+                  ORDER BY ts DESC LIMIT 1
+                ) q ON true
+                WHERE s.active
+                ORDER BY s.is_benchmark DESC, s.exchange_mic = 'XSAU', s.symbol
+                """
+            )
+        ).mappings()
+        stocks = [dict(r) for r in rows]
+    return {"mode": mode, "markets": markets_status(), "data": data_health(), "stocks": stocks}

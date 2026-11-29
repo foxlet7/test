@@ -110,3 +110,14 @@ def test_health_and_mode_api():
             r = client.post("/api/system/mode", json={"mode": "ADVISORY", "reason": "integration test"})
             assert r.status_code == 409
             assert client.post("/api/system/mode", json={"mode": "PAPER", "reason": "restore"}).status_code == 200
+
+
+def test_status_page_and_overview():
+    from app.main import app
+
+    with TestClient(app) as client:
+        page = client.get("/")
+        assert page.status_code == 200 and "Trading Intelligence" in page.text
+        o = client.get("/api/overview").json()
+        assert {"mode", "markets", "data", "stocks"} <= o.keys()
+        assert {m["group"] for m in o["markets"]} == {"US", "SA"}

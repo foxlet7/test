@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading Intelligence</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1b1f24; --muted: #5d6673; --line: #e3e6ea;
+    --good: #1a7f4b; --good-bg: #e6f4ec; --warn: #9a6200; --warn-bg: #fdf3e1;
+    --bad: #b42318; --bad-bg: #fdecea; --accent: #2457c5; --accent-bg: #e8eefb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --card: #171b21; --text: #e7eaee; --muted: #9aa3ae; --line: #2a3038;
+      --good: #4cc38a; --good-bg: #133022; --warn: #f0b44c; --warn-bg: #33270f;
+      --bad: #ff7a6e; --bad-bg: #3a1714; --accent: #7aa2ff; --accent-bg: #18233d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; }
+  h1 { font-size: 22px; margin: 0; }
+  .mode { font-weight: 600; padding: 6px 12px; border-radius: 999px; background: var(--accent-bg); color: var(--accent); }
+  .note { margin: 14px 0 20px; padding: 12px 14px; border-radius: 10px; background: var(--card);
+          border: 1px solid var(--line); color: var(--muted); }
+  .note b { color: var(--text); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+  .big { font-size: 18px; font-weight: 600; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .ok { background: var(--good-bg); color: var(--good); }
+  .warn { background: var(--warn-bg); color: var(--warn); }
+  .bad { background: var(--bad-bg); color: var(--bad); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+  section { margin-top: 26px; }
+  section > h3 { font-size: 17px; margin: 0 0 10px; }
+  .tablewrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: none; }
+  .name { color: var(--muted); max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  .up { color: var(--good); } .down { color: var(--bad); }
+  input { width: 100%; max-width: 320px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+          background: var(--card); color: var(--text); font: inherit; margin-bottom: 10px; }
+  footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Trading Intelligence</h1>
+    <span class="mode" id="mode">…</span>
+  </header>
+
+  <div class="note">
+    <b>What is happening:</b> the system collects stock prices from free public sources in the
+    background, checks them for errors and stores them. <b>It does not give buy or sell advice yet.</b>
+    That comes after the analysis and signal stages are built. This page refreshes itself every minute.
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>System</h2>
+      <div class="row"><span>Price collector</span><span id="collector">…</span></div>
+      <div class="row"><span>Price source</span><span id="provider">…</span></div>
+      <div class="sub" id="lastcheck"></div>
+    </div>
+    <div class="card">
+      <h2>Markets (Riyadh time)</h2>
+      <div id="markets">…</div>
+    </div>
+    <div class="card">
+      <h2>Price history</h2>
+      <div class="row"><span>US stocks loaded</span><span class="big" id="usload">…</span></div>
+      <div class="row"><span>Saudi stocks loaded</span><span class="big" id="saload">…</span></div>
+      <div class="sub" id="issues"></div>
+    </div>
+  </div>
+
+  <section>
+    <h3>Latest prices</h3>
+    <input id="q" type="search" placeholder="Search symbol or company…" aria-label="Search">
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>Market</th><th>Symbol</th><th>Company</th>
+          <th class="num">Last close</th><th class="num">Change</th><th>Close date</th>
+          <th class="num">Live price</th><th class="num">Years of data</th>
+        </tr></thead>
+        <tbody id="rows"><tr><td colspan="8">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Prices come from free sources and are labelled unverified until a second source confirms them.
+    Live prices may be delayed by about 15 minutes. Technical page: <a href="/docs">/docs</a>
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const pill = (cls, text) => `<span class="pill ${cls}">${text}</span>`;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MARKET = { XNAS: "US", XNYS: "US", ARCX: "US", XSAU: "Saudi" };
+let stocks = [];
+
+function fmt(v, cur) {
+  if (v === null || v === undefined) return "—";
+  const n = Number(v);
+  return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (cur ? " " + cur : "");
+}
+
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const list = stocks.filter((s) => !q || s.symbol.toLowerCase().includes(q) || (s.name || "").toLowerCase().includes(q));
+  $("rows").innerHTML = list.map((s) => {
+    let chg = "—", cls = "";
+    if (s.last_close && s.prev_close) {
+      const p = (Number(s.last_close) / Number(s.prev_close) - 1) * 100;
+      chg = (p >= 0 ? "+" : "") + p.toFixed(2) + "%";
+      cls = p >= 0 ? "up" : "down";
+    }
+    const years = s.daily_bars ? (s.daily_bars / 252).toFixed(1) : pill("warn", "loading");
+    return `<tr>
+      <td>${MARKET[s.mic] || s.mic}${s.benchmark ? " · index" : ""}</td>
+      <td><b>${esc(s.symbol)}</b></td>
+      <td class="name" title="${esc(s.name)}">${esc(s.name)}</td>
+      <td class="num">${fmt(s.last_close, s.currency)}</td>
+      <td class="num ${cls}">${chg}</td>
+      <td>${s.last_session || "—"}</td>
+      <td class="num">${s.live_price ? fmt(s.live_price) : "—"}</td>
+      <td class="num">${years}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="8">No match.</td></tr>`;
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/overview");
+    const d = await r.json();
+    $("mode").textContent = d.mode === "PAPER" ? "Practice mode (no real money)" : d.mode + " mode";
+
+    const c = d.data.collector || {};
+    $("collector").innerHTML = c.alive ? pill("ok", "Running") : pill("bad", "Not running");
+    const p = (d.data.providers || [])[0];
+    $("provider").innerHTML = !p ? pill("warn", "No check yet")
+      : p.status === "UP" ? pill("ok", "Working")
+      : p.status === "DEGRADED" ? pill("warn", "Some errors") : pill("bad", "Down");
+    $("lastcheck").textContent = p ? "Last check: " + new Date(p.ts).toLocaleString() : "";
+
+    $("markets").innerHTML = d.markets.map((m) => {
+      const name = m.group === "US" ? "US (NASDAQ / NYSE)" : "Saudi (Tadawul)";
+      const st = m.state === "OPEN" ? pill("ok", "Open") + `<div class="sub">closes ${m.closes_riyadh}</div>`
+                                    : pill("warn", "Closed") + `<div class="sub">opens ${m.next_open_riyadh}</div>`;
+      return `<div class="row"><span>${name}</span><span style="text-align:right">${st}</span></div>`;
+    }).join("");
+
+    stocks = d.stocks;
+    const count = (mkt) => {
+      const all = stocks.filter((s) => (MARKET[s.mic] || "") === mkt);
+      return `${all.filter((s) => s.daily_bars > 0).length} / ${all.length}`;
+    };
+    $("usload").textContent = count("US");
+    $("saload").textContent = count("Saudi");
+    const n = (d.data.quality_issues_last_24h || []).reduce((a, x) => a + Number(x.n), 0);
+    $("issues").textContent = n ? `${n} data warnings in the last 24 h (bad rows are excluded automatically)` : "No data warnings in the last 24 h";
+    render();
+  } catch (e) {
+    $("collector").innerHTML = pill("bad", "System not reachable");
+  }
+}
+
+$("q").addEventListener("input", render);
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

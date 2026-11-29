@@ -33,3 +33,6 @@ markers = [
     "live: calls the real data provider over the internet",
 ]
 addopts = "-m 'not live'"
+
+[tool.setuptools.package-data]
+app = ["static/*.html"]
