@@ -121,3 +121,13 @@ def test_status_page_and_overview():
         o = client.get("/api/overview").json()
         assert {"mode", "markets", "data", "stocks"} <= o.keys()
         assert {m["group"] for m in o["markets"]} == {"US", "SA"}
+
+
+def test_telegram_api_without_token_never_leaks():
+    from app.main import app
+
+    with TestClient(app) as client:
+        t = client.get("/api/telegram").json()
+        assert t["configured"] is False and t["connect_url"] is None
+        assert "token" not in str(t).lower() or t.get("state") == "NOT_CONFIGURED"
+        assert client.post("/api/telegram/test").status_code == 409  # not connected

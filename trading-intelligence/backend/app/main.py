@@ -5,7 +5,7 @@ import redis
 from fastapi import FastAPI, HTTPException
 from pathlib import Path
 
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
@@ -204,3 +204,65 @@ def overview() -> dict:
         ).mappings()
         stocks = [dict(r) for r in rows]
     return {"mode": mode, "markets": markets_status(), "data": data_health(), "stocks": stocks}
+
+
+# ---------------- Telegram ----------------
+
+
+@app.get("/api/telegram")
+def telegram_status() -> dict:
+    """Setup state for the status page. Never returns the token."""
+    configured = get_settings().telegram_bot_token is not None
+    try:
+        state = redis.Redis.from_url(get_settings().redis_url, socket_timeout=2).get("telegram:state")
+        state = state.decode() if state else "STARTING"
+    except Exception:
+        state = "UNKNOWN"
+    with get_engine().connect() as conn:
+        link = conn.execute(text("SELECT bot_username, chat_id, linked_at, pairing_code FROM telegram_link WHERE id = 1")).mappings().one()
+    connect_url = None
+    if configured and not link["chat_id"] and link["bot_username"] and link["pairing_code"]:
+        connect_url = f"https://t.me/{link['bot_username']}?start={link['pairing_code']}"
+    return {
+        "configured": configured,
+        "state": state if configured else "NOT_CONFIGURED",
+        "bot_username": link["bot_username"],
+        "linked": link["chat_id"] is not None,
+        "linked_at": link["linked_at"],
+        "connect_url": connect_url,
+    }
+
+
+@app.post("/api/telegram/test")
+def telegram_test() -> dict:
+    from app.notify import queue
+
+    with get_engine().begin() as conn:
+        if conn.execute(text("SELECT chat_id FROM telegram_link WHERE id = 1")).scalar() is None:
+            raise HTTPException(status_code=409, detail="Telegram is not connected yet")
+        queue.enqueue(conn, f"test:{datetime.now(UTC).isoformat()}", "🔔 Test message: your alerts are working.")
+    return {"queued": True}
+
+
+@app.post("/api/telegram/disconnect")
+def telegram_disconnect() -> dict:
+    """Forget the linked chat (e.g. new phone). A new Connect link appears on the status page."""
+    with get_engine().begin() as conn:
+        conn.execute(text("UPDATE telegram_link SET chat_id = NULL, linked_at = NULL, pairing_code = NULL WHERE id = 1"))
+        conn.execute(text("INSERT INTO audit_log (actor, action, entity) VALUES ('investor', 'TELEGRAM_UNLINKED', 'telegram_link')"))
+    return {"disconnected": True}
+
+
+@app.get("/api/telegram/qr.svg", include_in_schema=False)
+def telegram_qr() -> Response:
+    """QR code of the Connect link, to scan with the phone camera."""
+    import io
+
+    import segno
+
+    url = telegram_status()["connect_url"]
+    if not url:
+        raise HTTPException(status_code=404, detail="no connect link right now")
+    buf = io.BytesIO()
+    segno.make(url, error="m").save(buf, kind="svg", scale=6, border=2, dark="#111", light="#fff")
+    return Response(buf.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})

@@ -32,6 +32,16 @@ drive or a personal cloud folder.
 - Telegram bot accepts commands only from the investor's chat ID. Inline-button callbacks are
   signed.
 
+## Telegram
+
+- The bot token lives only in `.env`. It is a SecretStr in the config, never returned by any API,
+  and the HTTP client's URL logging is silenced because Telegram puts the token in every URL.
+  Every error text is scrubbed of the token (tested).
+- Pairing uses a one-time random code shown only on the local status page (QR / t.me link).
+  Before pairing, nothing except a "how to connect" hint is answered. After pairing, messages
+  from any other chat are ignored and logged. Link and unlink are audit-logged.
+- Outgoing alerts go through a queue with unique keys (no duplicates). Sends are retried up to 5 times.
+
 ## Application
 
 - All external input (provider payloads, news text) is validated with Pydantic and treated as

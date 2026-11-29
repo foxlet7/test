@@ -49,6 +49,15 @@
   .up { color: var(--good); } .down { color: var(--bad); }
   input { width: 100%; max-width: 320px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
           background: var(--card); color: var(--text); font: inherit; margin-bottom: 10px; }
+  .tg { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .tg img { width: 180px; height: 180px; border-radius: 8px; background: #fff; }
+  .tg ol { margin: 6px 0 0; padding-left: 20px; }
+  .tg code { background: var(--bg); padding: 1px 6px; border-radius: 6px; }
+  button { font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--accent); color: #fff; cursor: pointer; margin-right: 8px; }
+  button.secondary { background: var(--card); color: var(--text); }
+  .btn { display: inline-block; font-weight: 600; padding: 8px 14px; border-radius: 8px; background: var(--accent);
+         color: #fff; text-decoration: none; }
   footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
   a { color: var(--accent); }
 </style>
@@ -84,6 +93,11 @@
       <div class="sub" id="issues"></div>
     </div>
   </div>
+
+  <section>
+    <h3>Telegram alerts</h3>
+    <div class="card" id="tg">Loading…</div>
+  </section>
 
   <section>
     <h3>Latest prices</h3>
@@ -179,7 +193,63 @@ async function load() {
   }
 }
 
+async function loadTelegram() {
+  const el = $("tg");
+  try {
+    const t = await (await fetch("/api/telegram")).json();
+    if (!t.configured) {
+      el.innerHTML = `${pill("warn", "Not set up")}
+        <ol>
+          <li>In Telegram, open <b>@BotFather</b>, send <code>/newbot</code>, choose a name and a username ending in <code>bot</code>.</li>
+          <li>Copy the token it gives you. <b>Do not share it with anyone.</b></li>
+          <li>Open the <code>.env</code> file in your project folder with Notepad and add a line at the end:<br>
+              <code>TELEGRAM_BOT_TOKEN=your-token</code>, then save.</li>
+          <li>Run <code>stop.bat</code>, then <code>start.bat</code>, and come back to this page.</li>
+        </ol>`;
+    } else if (t.state === "TOKEN_REJECTED") {
+      el.innerHTML = `${pill("bad", "Token rejected")} <p>Telegram did not accept the token. Copy it again from @BotFather
+        (send <code>/mybots</code> → your bot → API Token), fix the line in <code>.env</code>, then run stop.bat and start.bat.</p>`;
+    } else if (t.state === "UNREACHABLE" && !t.linked) {
+      el.innerHTML = `${pill("bad", "Cannot reach Telegram")} <p>Check the laptop's internet connection. It retries automatically.</p>`;
+    } else if (!t.linked && t.connect_url) {
+      el.innerHTML = `<div class="tg">
+          <img src="/api/telegram/qr.svg?ts=${Date.now()}" alt="QR code to connect Telegram">
+          <div>${pill("warn", "Waiting for you to connect")}
+            <ol>
+              <li>Scan this code with your <b>phone camera</b> (or press the button if Telegram is on this laptop).</li>
+              <li>Telegram opens your bot <b>@${esc(t.bot_username)}</b>. Press <b>Start</b>.</li>
+              <li>You will get “Connected ✅”, and this box turns green.</li>
+            </ol>
+            <p><a class="btn" href="${esc(t.connect_url)}" target="_blank" rel="noopener">Connect Telegram</a></p>
+            <div class="sub">This link works once and only for you. A new one is made every 24 hours.</div>
+          </div></div>`;
+    } else if (t.linked) {
+      el.innerHTML = `${pill("ok", "Connected")} <span class="sub">to @${esc(t.bot_username)}</span>
+        ${t.state === "UNREACHABLE" ? pill("warn", "Telegram temporarily unreachable") : ""}
+        <p>You will receive alerts on your phone. Send <code>/status</code> to the bot for a summary.</p>
+        <button id="tgtest">Send test message</button>
+        <button class="secondary" id="tgreset">Disconnect</button>
+        <span class="sub" id="tgmsg"></span>`;
+      $("tgtest").onclick = async () => {
+        const r = await fetch("/api/telegram/test", { method: "POST" });
+        $("tgmsg").textContent = r.ok ? "Sent. It should arrive within a minute." : "Could not send.";
+      };
+      $("tgreset").onclick = async () => {
+        if (!confirm("Disconnect this Telegram account? You can connect again afterwards.")) return;
+        await fetch("/api/telegram/disconnect", { method: "POST" });
+        loadTelegram();
+      };
+    } else {
+      el.innerHTML = `${pill("warn", "Starting…")} <span class="sub">Checking the token with Telegram. Refresh in a minute.</span>`;
+    }
+  } catch (e) {
+    el.textContent = "Telegram status not available.";
+  }
+}
+
 $("q").addEventListener("input", render);
+loadTelegram();
+setInterval(loadTelegram, 30000);
 load();
 setInterval(load, 60000);
 </script>

@@ -86,6 +86,23 @@ services:
         limits:
           memory: 768m
 
+  notifier:
+    build: ./backend
+    image: trading-intelligence-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-trading}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-trading}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["python", "-m", "app.notifier"]
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
 volumes:
   db_data:
   redis_data:

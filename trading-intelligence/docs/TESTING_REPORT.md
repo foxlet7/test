@@ -1,5 +1,29 @@
 # Testing Report
 
+## Telegram + status page: 2026-11-29
+
+**Automated: 69 passed, 0 failed.**
+
+Telegram tests use a fake Telegram server. They cover:
+- pairing refused with a wrong code;
+- nothing answered before pairing;
+- strangers ignored after pairing;
+- updates never processed twice;
+- duplicate alerts suppressed;
+- failed sends retried;
+- health alerts sent once per transition (down, then recovered);
+- "back online" message stating the downtime;
+- the token never appearing in error messages, with URL logging silenced.
+
+Manual checks:
+- without a token the notifier waits and the page shows setup steps;
+- after adding a token and restarting, the containers pick it up;
+- the token does not appear in container logs;
+- the QR connect box renders.
+
+**Not tested:** a real Telegram account, because no token exists in the build environment. The
+first real test is the investor's own setup.
+
 ## Milestone 3 (price collectors): 2026-11-29
 
 **Automated: 54 passed, 0 failed** (unit + integration), plus **2 live tests passed** against the

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0] - 2026-11-29
+### Added
+- Telegram: private bot (notifier container), one-time QR pairing from the status page,
+  `/status` command, test message, disconnect. Alerts when the system comes back online (with
+  how long it was off), when the price collector stops or recovers, and when the price source
+  goes down or recovers. Each alert is sent once (deduplicated) and retried on failure.
+- Plain-language status page at http://127.0.0.1:8000 (system, markets, data, latest prices, Telegram).
+- Migration 0003: notification bodies and retries, telegram_link.
+### Changed
+- Collector: one failing symbol never blocks the others. Heartbeat during long jobs.
+
 ## [0.2.0] - 2026-11-29
 ### Added
 - Milestone 3: free market-data collection.

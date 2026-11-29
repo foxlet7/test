@@ -1,7 +1,7 @@
 from decimal import Decimal
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.modes import Mode, parse_mode
@@ -16,6 +16,13 @@ class Settings(BaseSettings):
     starting_equity_sar: Decimal = Field(default=Decimal("5000"), gt=0)
     base_currency: str = "SAR"
     primary_market: str = "US"
+    # Telegram bot token from @BotFather. Kept secret: never logged or shown.
+    telegram_bot_token: SecretStr | None = None
+
+    @field_validator("telegram_bot_token", mode="before")
+    @classmethod
+    def _empty_token(cls, v: object) -> object:
+        return None if v is None or str(v).strip() == "" else str(v).strip()
 
     @field_validator("initial_mode", mode="before")
     @classmethod

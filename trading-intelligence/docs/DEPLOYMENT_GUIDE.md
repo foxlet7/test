@@ -37,10 +37,25 @@ and never commit it to git.
 | `api` | FastAPI backend. Applies database migrations on start | 768 MB |
 
 | `collector` | Downloads prices from free sources, checks them, stores them | 768 MB |
+| `notifier` | Your private Telegram bot: alerts and the /status command | 256 MB |
 
 On the first start the collector downloads 10 years of daily prices for the 62 default stocks.
 That takes about 2–5 minutes, then it keeps everything up to date on its own. Check progress at
 http://127.0.0.1:8000/api/securities and http://127.0.0.1:8000/api/data/health.
+
+## Telegram alerts (one-time setup, about 2 minutes)
+
+1. In Telegram on your phone, open **@BotFather** (blue checkmark), send `/newbot`, choose a
+   name and a username ending in `bot`. BotFather replies with a **token**.
+2. Open `.env` in the project folder with Notepad and add one line at the end:
+   `TELEGRAM_BOT_TOKEN=<the token>` (no spaces, no quotes). Save. **Never share the token.**
+3. Run `stop.bat`, then `start.bat`.
+4. Open http://127.0.0.1:8000. The **Telegram alerts** box shows a QR code. Scan it with your
+   phone camera, and Telegram opens your bot. Press **Start** and you get "Connected ✅".
+5. Press **Send test message** on the status page to confirm.
+
+Only the Telegram account that used the one-time link is ever answered. If you change phone,
+press **Disconnect** on the status page and connect again.
 
 ## Updating to a new version
 
