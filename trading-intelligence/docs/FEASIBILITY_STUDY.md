@@ -208,3 +208,20 @@ trade confirmation (contract note), the system uses a **conservative assumption 
 + 15% VAT on the commission**, a published rate of another Saudi broker [S]. Fees are a setting,
 not hard-coded. US-market fees through Al Rajhi are unknown [?].
 
+## 11. US as the primary market (investor decision, 2026-11-29)
+
+- **Data:** US coverage from free sources is the strongest available. Yahoo has decades of daily
+  history. SEC EDGAR gives official filings. Twelve Data Basic (real-time quotes, free key) and
+  Massive Basic (EOD, corporate actions, free key) serve as cross-checks.
+- **Session in Riyadh time:** 17:30–00:00 (early November to mid-March, US standard time) and
+  16:30–23:00 (mid-March to early November). The laptop must be on in the evening for monitoring.
+  Swing signals are computed after the US close and are ready before the next session.
+- **Account size in USD:** 5,000 SAR ≈ 1,333 USD. Per-trade risk 25–50 SAR ≈ 6.7–13.3 USD.
+  Positions will be small, so per-order minimum fees matter a lot.
+- **Al Rajhi Capital US fees are unknown** [?]. Other Saudi brokers publish about 1.99 USD minimum
+  per US order [S]. Until a real contract note is provided, the system assumes **2 USD minimum
+  per order or 0.01 USD per share, whichever is higher, plus FX conversion cost**. A swing trade
+  whose expected net profit does not clear these costs is rejected (RISK_POLICY §4).
+- **Cash account, T+1 settlement:** sale proceeds are usable the next business day. The
+  portfolio engine tracks settled and unsettled cash separately.
+
