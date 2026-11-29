@@ -95,6 +95,20 @@
   </div>
 
   <section>
+    <h3>Your holdings</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>Symbol</th><th class="num">Shares</th><th class="num">Avg cost</th><th class="num">Price</th>
+          <th class="num">Today</th><th class="num">Profit / loss</th><th class="num">Stop-loss</th><th class="num">Target</th>
+        </tr></thead>
+        <tbody id="pos"><tr><td colspan="8">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="sub" id="postotal" style="margin-top:6px"></div>
+  </section>
+
+  <section>
     <h3>Telegram alerts</h3>
     <div class="card" id="tg">Loading…</div>
   </section>
@@ -247,7 +261,43 @@ async function loadTelegram() {
   }
 }
 
+async function loadPositions() {
+  try {
+    const d = await (await fetch("/api/positions")).json();
+    if (!d.positions.length) {
+      $("pos").innerHTML = `<tr><td colspan="8">Nothing recorded yet. In Telegram, send your bot for example
+        <code>/bought NBIS 10 95.20</code> for each stock you own.</td></tr>`;
+      $("postotal").textContent = "";
+      return;
+    }
+    $("pos").innerHTML = d.positions.map((p) => {
+      let day = "—", dcls = "";
+      if (p.price_kind === "live" && p.price && p.prev_close) {
+        const x = (Number(p.price) / Number(p.prev_close) - 1) * 100;
+        day = (x >= 0 ? "+" : "") + x.toFixed(2) + "%"; dcls = x >= 0 ? "up" : "down";
+      }
+      const pcls = p.pnl === null ? "" : Number(p.pnl) >= 0 ? "up" : "down";
+      const pnl = p.pnl === null ? "—" : `${Number(p.pnl) >= 0 ? "+" : ""}${fmt(p.pnl)} ${p.currency} (${Number(p.pnl_pct).toFixed(1)}%)`;
+      return `<tr>
+        <td><b>${esc(p.symbol)}</b> <span class="sub">${esc(p.name || "")}</span></td>
+        <td class="num">${Number(p.qty)}</td>
+        <td class="num">${fmt(p.avg_cost)}</td>
+        <td class="num">${p.price ? fmt(p.price) : "downloading…"} <span class="sub">${p.price_kind === "live" ? "now" : p.price ? "close" : ""}</span></td>
+        <td class="num ${dcls}">${day}</td>
+        <td class="num ${pcls}">${pnl}</td>
+        <td class="num">${p.stop ? fmt(p.stop) : pill("warn", "not set")}</td>
+        <td class="num">${p.target ? fmt(p.target) : "—"}</td>
+      </tr>`;
+    }).join("");
+    const t = Number(d.total_pnl_sar);
+    $("postotal").innerHTML = `Total open profit/loss: <b class="${t >= 0 ? "up" : "down"}">${t >= 0 ? "+" : ""}${fmt(t)} SAR</b>
+      (USD converted at 3.75; fees only if you entered them).`;
+  } catch (e) { $("pos").innerHTML = `<tr><td colspan="8">Not available.</td></tr>`; }
+}
+
 $("q").addEventListener("input", render);
+loadPositions();
+setInterval(loadPositions, 60000);
 loadTelegram();
 setInterval(loadTelegram, 30000);
 load();

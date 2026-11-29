@@ -142,6 +142,26 @@ class Collector:
             store.record_issues(conn, sec["id"], issues, SOURCE)
             res.issues += len(issues)
 
+    def backfill_new(self) -> JobResult | None:
+        """Download history for securities that have none yet (e.g. a stock the investor just bought)."""
+        with self.engine.connect() as conn:
+            secs = store.securities_without_history(conn)
+        if not secs:
+            return None
+        started, res = time.monotonic(), JobResult()
+        now = self.now()
+        for sec in secs:
+            self.heartbeat()
+            target = calendars.last_completed_session(sec["mic"], now)
+            if target is None:
+                continue
+            try:
+                self._update_one(sec, target.day, now, res)
+                res.ok += 1
+            except Exception as exc:
+                self._fail(res, sec["symbol"], exc)
+        return self._finish("backfill_new", res, started)
+
     # ---- quotes ----
     def poll_quotes(self, market: str) -> JobResult:
         started, res = time.monotonic(), JobResult()

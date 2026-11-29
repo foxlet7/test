@@ -164,3 +164,13 @@ def record_health(conn: Connection, provider: str, status: str, latency_ms: int 
         ),
         {"p": provider, "st": status, "lat": latency_ms, "err": (error or "")[:200] or None},
     )
+
+
+def securities_without_history(conn: Connection) -> list[dict]:
+    rows = conn.execute(
+        text(
+            "SELECT s.id, s.exchange_mic AS mic, s.symbol, s.currency FROM securities s WHERE s.active "
+            "AND NOT EXISTS (SELECT 1 FROM candles c WHERE c.security_id = s.id AND c.interval = '1d') ORDER BY s.id"
+        )
+    ).mappings()
+    return [dict(r) for r in rows]

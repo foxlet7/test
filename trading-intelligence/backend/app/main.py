@@ -266,3 +266,35 @@ def telegram_qr() -> Response:
     buf = io.BytesIO()
     segno.make(url, error="m").save(buf, kind="svg", scale=6, border=2, dark="#111", light="#fff")
     return Response(buf.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+
+
+# ---------------- the investor's holdings ----------------
+
+
+@app.get("/api/positions")
+def list_positions() -> dict:
+    from decimal import Decimal
+
+    from app.core.money import USD_SAR_PEG
+    from app.portfolio import ledger, levels
+
+    now = datetime.now(UTC)
+    with get_engine().connect() as conn:
+        pos = ledger.positions(conn)
+        lv = levels.active_levels(conn)
+        out, total_sar = [], Decimal(0)
+        for p in pos:
+            lp = levels.latest_price(conn, p.security_id, now)
+            pnl = (p.qty * lp["price"] - p.cost_basis) if lp else None
+            if pnl is not None:
+                total_sar += pnl * (USD_SAR_PEG if p.currency == "USD" else 1)
+            out.append({
+                "symbol": p.symbol, "name": p.name, "currency": p.currency, "qty": p.qty,
+                "avg_cost": round(p.avg_cost, 4), "price": lp["price"] if lp else None,
+                "price_kind": lp["kind"] if lp else None, "prev_close": lp["prev_close"] if lp else None,
+                "pnl": round(pnl, 2) if pnl is not None else None,
+                "pnl_pct": round(pnl / p.cost_basis * 100, 2) if pnl is not None and p.cost_basis else None,
+                "stop": lv.get(p.security_id, {}).get("STOP", {}).get("price"),
+                "target": lv.get(p.security_id, {}).get("TARGET", {}).get("price"),
+            })
+    return {"positions": out, "total_pnl_sar": round(total_sar, 2)}

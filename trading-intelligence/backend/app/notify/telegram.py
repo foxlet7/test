@@ -56,3 +56,7 @@ class TelegramClient:
             "sendMessage",
             {"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True},
         )
+
+    def set_commands(self, commands: list[tuple[str, str]]) -> None:
+        """The command menu shown next to the message box in Telegram."""
+        self._call("setMyCommands", {"commands": [{"command": c, "description": d} for c, d in commands]})

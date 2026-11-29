@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0] - 2026-11-29
+### Added
+- Record your own trades from Telegram: /bought, /sold (with optional fee), /undo (kept as a
+  ledger correction), /positions. No selling more than you hold.
+- Watching your holdings: /stop and /target levels checked against prices while the market is
+  open, one alert each. A one-time alert for a ±5% daily move. A holdings summary after each
+  market close with open and realized profit/loss in SAR.
+- Stocks you report are verified and added automatically, and their price history is
+  downloaded straight away.
+- "Your holdings" table on the status page. Bot command menu in Telegram.
+- Migration 0004 (position levels).
+### Not included
+- BUY/SELL **ideas** from the system. Those need a trading rule that passes the 10-year test
+  first (next milestone).
+
 ## [0.3.0] - 2026-11-29
 ### Added
 - Telegram: private bot (notifier container), one-time QR pairing from the status page,

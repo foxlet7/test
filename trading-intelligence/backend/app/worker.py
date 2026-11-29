@@ -53,6 +53,10 @@ def main() -> None:
     while _running:
         now = datetime.now(UTC)
         beat()
+        try:
+            collector.backfill_new()
+        except Exception:
+            log.exception("backfill of new securities failed")
         for market in MARKETS:
             try:
                 if due_for_daily(market, last_daily, now):

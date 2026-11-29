@@ -12,18 +12,33 @@ import logging
 import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import redis as redis_lib
 from sqlalchemy import Engine, text
 
 from app.marketdata import calendars
-from app.marketdata.universe import MARKET_CALENDAR_MIC, MARKETS
+from app.marketdata.universe import MARKET_CALENDAR_MIC, MARKETS, market_of
+from app.marketdata.yahoo import YahooClient
 from app.notify import queue
+from app.notify.commands import HELP, Commands, fmt, signed
 from app.notify.telegram import TelegramClient, TelegramError
+from app.portfolio import ledger, levels
 
 log = logging.getLogger("notifier")
 
 CODE_TTL = timedelta(hours=24)
+BIG_MOVE_PCT = Decimal("5")
+BOT_COMMANDS = [
+    ("positions", "What I hold and my profit/loss"),
+    ("bought", "Record a purchase: /bought NBIS 10 95.20"),
+    ("sold", "Record a sale: /sold NBIS 10 101.50"),
+    ("stop", "Stop-loss alert: /stop NBIS 85"),
+    ("target", "Target alert: /target NBIS 120"),
+    ("undo", "Cancel the last /bought or /sold"),
+    ("status", "System and market summary"),
+    ("help", "How to use this bot"),
+]
 HEARTBEAT_STALE = timedelta(minutes=5)
 RIYADH_FMT = "%a %d %b %H:%M"
 
@@ -39,11 +54,13 @@ class Bot:
         tg: TelegramClient,
         redis: redis_lib.Redis,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        prices: YahooClient | None = None,
     ):
         self.engine = engine
         self.tg = tg
         self.redis = redis
         self.now = now
+        self.commands = Commands(engine, prices, lambda: self.now())
         self._collector_ok: bool | None = None
         self._provider_status: str | None = None
 
@@ -54,6 +71,10 @@ class Bot:
 
     def ensure_identity(self) -> None:
         me = self.tg.get_me()
+        try:
+            self.tg.set_commands(BOT_COMMANDS)
+        except TelegramError as exc:  # only the menu; not critical
+            log.warning("could not set command menu: %s", exc)
         with self.engine.begin() as c:
             c.execute(text("UPDATE telegram_link SET bot_username = :u WHERE id = 1"), {"u": me.get("username")})
         self.refresh_code()
@@ -118,8 +139,9 @@ class Bot:
         cmd = txt.split()[0].lower()
         if cmd in ("/status", "/start"):
             self.tg.send_message(chat, self.status_text())
-        else:
-            self.tg.send_message(chat, "Commands:\n/status: system and market summary")
+            return
+        reply = self.commands.handle(txt)
+        self.tg.send_message(chat, reply or HELP)
 
     def status_text(self) -> str:
         now = self.now()
@@ -149,6 +171,7 @@ class Bot:
         lines.append("")
         lines.append(f"Mode: {html.escape(mode or '?')} (practice, no real money)" if mode == "PAPER" else f"Mode: {html.escape(mode or '?')}")
         lines.append("Trading ideas: not built yet")
+        lines.append("Your holdings: /positions")
         return "\n".join(lines)
 
     # ---------- outgoing ----------
@@ -182,7 +205,7 @@ class Bot:
         else:
             body = f"✅ <b>System started</b> ({riyadh(now)})."
         with self.engine.begin() as c:
-            queue.enqueue(c, f"online:{now.isoformat()}", body)
+            queue.enqueue(c, f"online:{now.isoformat()}:{secrets.token_hex(4)}", body)  # one per start
 
     def beat(self) -> None:
         self.redis.set("heartbeat:notifier", self.now().isoformat(), ex=7 * 24 * 3600)
@@ -213,3 +236,49 @@ class Bot:
                             else "✅ Price source is working again.")
                     queue.enqueue(c, f"provider:{status}:{now:%Y%m%d%H}", body)
                 self._provider_status = status
+
+    # ---------- the investor's own holdings ----------
+    def watch_positions(self) -> None:
+        """Stop-loss / target / big-move alerts while a market is open, and a summary after each close."""
+        now = self.now()
+        with self.engine.connect() as c:
+            pos = ledger.positions(c)
+            lv = levels.active_levels(c)
+            prices = {p.security_id: levels.latest_price(c, p.security_id, now) for p in pos}
+        if not pos:
+            return
+        with self.engine.begin() as c:
+            for p in pos:
+                lp = prices.get(p.security_id)
+                if not lp or lp["kind"] != "live":
+                    continue  # levels are only checked against prices from the current session
+                price, sym, cur = lp["price"], html.escape(p.symbol), p.currency
+                lvl = lv.get(p.security_id, {})
+                stop, target = lvl.get("STOP"), lvl.get("TARGET")
+                if stop and lp["ts"] > stop["created_at"] and price <= stop["price"]:
+                    levels.mark_triggered(c, stop["id"], price)
+                    queue.enqueue(c, f"level:{stop['id']}",
+                        f"🛑 <b>{sym} hit your stop-loss</b>\nPrice {fmt(price)} {cur} ≤ your stop {fmt(stop['price'])}.\n"
+                        f"Your plan says: sell to limit the loss.\nIf you sell in the Al Rajhi app, then send:\n"
+                        f"<code>/sold {sym} {p.qty.normalize():f} PRICE</code>\n"
+                        f"(Price from a free source, may be ~15 min delayed. Check the live price in your app.)")
+                if target and lp["ts"] > target["created_at"] and price >= target["price"]:
+                    levels.mark_triggered(c, target["id"], price)
+                    queue.enqueue(c, f"level:{target['id']}",
+                        f"🎯 <b>{sym} reached your target</b>\nPrice {fmt(price)} {cur} ≥ your target {fmt(target['price'])}.\n"
+                        f"Consider taking profit (all or part). If you sell, send:\n<code>/sold {sym} SHARES PRICE</code>")
+                if lp.get("prev_close"):
+                    chg = (price / lp["prev_close"] - 1) * 100
+                    if abs(chg) >= BIG_MOVE_PCT:
+                        direction = "down" if chg < 0 else "up"
+                        icon = "📉" if chg < 0 else "📈"
+                        queue.enqueue(c, f"move:{p.security_id}:{direction}:{now:%Y%m%d}",
+                            f"{icon} <b>{sym} is {direction} {abs(chg):.1f}% today</b> ({fmt(price)} {cur}).\n"
+                            "No action needed unless it reaches your stop-loss or target. /positions for details.")
+            # After-close summary, once per session per market that you hold.
+            for market in {market_of(p.mic) for p in pos}:
+                s = calendars.last_completed_session(MARKET_CALENDAR_MIC[market], now, settle=timedelta(minutes=60))
+                if s and now - s.close < timedelta(hours=12):
+                    key = f"summary:{market}:{s.day}"
+                    title = f"{'🇺🇸 US' if market == 'US' else '🇸🇦 Saudi'} market closed: your holdings"
+                    queue.enqueue(c, key, self.commands.positions_text(title))

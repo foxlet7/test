@@ -1,5 +1,17 @@
 # Testing Report
 
+## Holdings and alerts: 2026-11-29
+
+**Automated: 70 passed.** `tests/integration/test_positions_flow.py` simulates the Monday
+30 Nov 2026 US session with four holdings (example quantities and intraday prices; Friday
+closes are real):
+- trades are recorded, and selling more than you hold is refused;
+- stop-loss and target are set;
+- a +5% move alerts once;
+- the stop-loss alert fires once;
+- the sale is recorded;
+- exactly one after-close summary is sent, with open P/L and realized P/L (checked by hand).
+
 ## Telegram + status page: 2026-11-29
 
 **Automated: 69 passed, 0 failed.**

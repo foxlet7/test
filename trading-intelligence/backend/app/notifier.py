@@ -9,6 +9,7 @@ import redis
 from app.core.config import get_settings
 from app.db import get_engine
 from app.notify.bot import Bot
+from app.marketdata.yahoo import YahooClient
 from app.notify.telegram import TelegramClient, TelegramError
 
 log = logging.getLogger("notifier")
@@ -34,7 +35,7 @@ def main() -> None:
             time.sleep(5)
         return
 
-    bot = Bot(get_engine(), TelegramClient(settings.telegram_bot_token.get_secret_value()), r)
+    bot = Bot(get_engine(), TelegramClient(settings.telegram_bot_token.get_secret_value()), r, prices=YahooClient())
     while _running:
         try:
             bot.ensure_identity()
@@ -54,6 +55,7 @@ def main() -> None:
             bot.refresh_code()
             if time.monotonic() - last_health >= 60:
                 bot.watch_health()
+                bot.watch_positions()
                 last_health = time.monotonic()
             bot.send_pending()
             r.set("telegram:state", "OK")
