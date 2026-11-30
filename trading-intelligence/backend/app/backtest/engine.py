@@ -28,9 +28,12 @@ class Account:
     fee_min: float = 2.0
     fee_per_share: float = 0.01
     slippage_pct: float = 0.0005
+    fee_pct: float = 0.0  # percentage of order value (Saudi brokers charge this way)
 
-    def fee(self, qty: int) -> float:
-        return max(self.fee_min, self.fee_per_share * qty) if qty > 0 else 0.0
+    def fee(self, qty: int, price: float = 0.0) -> float:
+        if qty <= 0:
+            return 0.0
+        return max(self.fee_min, self.fee_per_share * qty, self.fee_pct * qty * price)
 
 
 @dataclass
@@ -91,13 +94,15 @@ def _exit_check(bar, stop: float, target: float, slip: float, first_day: bool) -
 def run(
     data: dict[str, pd.DataFrame],
     regime: pd.Series,
-    params: s1.Params = s1.Params(),
+    params=None,
     acct: Account = Account(),
     start: date | None = None,
     end: date | None = None,
+    strategy=s1,
 ) -> Result:
-    prepared = {sym: s1.prepare(df) for sym, df in data.items()}
-    setups = {sym: s1.setups(p, regime, params) for sym, p in prepared.items()}
+    params = params or strategy.Params()
+    prepared = {sym: strategy.prepare(df, params) for sym, df in data.items()}
+    setups = {sym: strategy.setups(p, regime, params) for sym, p in prepared.items()}
     days = sorted(set().union(*[set(p.index) for p in prepared.values()]))
     days = [d for d in days if (start is None or d >= start) and (end is None or d <= end)]
 
@@ -122,25 +127,26 @@ def run(
                 res.skipped_gap += 1
                 continue
             entry = bar["open"] * (1 + acct.slippage_pct)
-            stop, target = s1.plan_levels(entry, st["low5"], st["atr14"], params)
+            stop, target = strategy.initial_levels(entry, st, params)
             if not (stop < entry):
                 continue
             equity = cash + sum(v["qty"] * last_close.get(k, v["entry"]) for k, v in open_pos.items())
             qty = math.floor(equity * acct.risk_pct / (entry - stop))
             qty = min(qty, math.floor(equity * acct.max_notional_pct / entry))
-            fee_in = acct.fee(qty)
+            fee_in = acct.fee(qty, entry)
             while qty > 0 and qty * entry + fee_in > cash:
                 qty -= 1
-                fee_in = acct.fee(qty)
+                fee_in = acct.fee(qty, entry)
             if qty < 1:
                 res.skipped_too_small += 1
                 continue
             cash -= qty * entry + fee_in
-            pos = {"qty": qty, "entry": entry, "stop": stop, "target": target, "entry_date": d, "held": 0, "fees": fee_in}
+            pos = {"qty": qty, "entry": entry, "stop": stop, "stop0": stop, "target": target, "entry_date": d,
+                   "held": 0, "fees": fee_in}
             hit = _exit_check(bar, stop, target, acct.slippage_pct, first_day=True)
             if hit:
                 px, why = hit
-                fee_out = acct.fee(qty)
+                fee_out = acct.fee(qty, px)
                 cash += qty * px - fee_out
                 res.trades.append(Trade(sym, d, d, qty, entry, stop, px, fee_in + fee_out, why))
             else:
@@ -156,14 +162,16 @@ def run(
             bar = p.loc[d]
             pos["held"] += 1
             hit = _exit_check(bar, pos["stop"], pos["target"], acct.slippage_pct, first_day=False)
-            if hit is None and (bar["close"] < bar["sma50"] or pos["held"] >= params.max_hold):
-                hit = (bar["close"] * (1 - acct.slippage_pct), "trend broken" if bar["close"] < bar["sma50"] else "time")
+            if hit is None:
+                why = strategy.update(pos, bar, params)  # may also move the stop for tomorrow
+                if why:
+                    hit = (bar["close"] * (1 - acct.slippage_pct), why)
             if hit:
                 px, why = hit
-                fee_out = acct.fee(pos["qty"])
+                fee_out = acct.fee(pos["qty"], px)
                 cash += pos["qty"] * px - fee_out
                 res.trades.append(
-                    Trade(sym, pos["entry_date"], d, pos["qty"], pos["entry"], pos["stop"], px, pos["fees"] + fee_out, why)
+                    Trade(sym, pos["entry_date"], d, pos["qty"], pos["entry"], pos["stop0"], px, pos["fees"] + fee_out, why)
                 )
                 del open_pos[sym]
 
@@ -183,37 +191,42 @@ def run(
     return res
 
 
-def edge_trades(data: dict[str, pd.DataFrame], regime: pd.Series, params: s1.Params = s1.Params(),
-                start: date | None = None, end: date | None = None) -> list[float]:
+def edge_trades(data: dict[str, pd.DataFrame], regime: pd.Series, params=None,
+                start: date | None = None, end: date | None = None, strategy=s1) -> list[float]:
     """R multiple of every setup taken independently (no account limits, no fees): the raw edge."""
+    params = params or strategy.Params()
     out = []
     for sym, df in data.items():
-        p = s1.prepare(df)
-        st = s1.setups(p, regime, params)
-        idx = list(p.index)
-        where = {d: i for i, d in enumerate(idx)}
+        p = strategy.prepare(df, params)
+        st = strategy.setups(p, regime, params)
+        n = len(p)
+        where = {d: i for i, d in enumerate(p.index)}
         for d, row in st.iterrows():
             if (start and d < start) or (end and d > end):
                 continue
             i = where[d]
-            if i + 1 >= len(idx):
+            if i + 1 >= n:
                 continue
             nb = p.iloc[i + 1]
             if nb["open"] > row["close"] * (1 + params.max_gap_pct / 100):
                 continue
             entry = nb["open"]
-            stop, target = s1.plan_levels(entry, row["low5"], row["atr14"], params)
+            stop, target = strategy.initial_levels(entry, row, params)
             risk = entry - stop
             if risk <= 0:
                 continue
+            pos = {"entry": entry, "stop": stop, "target": target, "held": 0}
             exit_px = None
-            for k in range(i + 1, min(i + 1 + params.max_hold + 1, len(idx))):
+            for k in range(i + 1, n):
                 bar = p.iloc[k]
-                hit = _exit_check(bar, stop, target, 0.0, first_day=(k == i + 1))
+                first = k == i + 1
+                if not first:
+                    pos["held"] += 1
+                hit = _exit_check(bar, pos["stop"], pos["target"], 0.0, first_day=first)
                 if hit:
                     exit_px = hit[0]
                     break
-                if k > i + 1 and (bar["close"] < bar["sma50"] or k - (i + 1) >= params.max_hold):
+                if not first and strategy.update(pos, bar, params):
                     exit_px = bar["close"]
                     break
             if exit_px is not None:

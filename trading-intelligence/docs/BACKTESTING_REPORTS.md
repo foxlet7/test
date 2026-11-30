@@ -1,5 +1,35 @@
 # Backtesting Reports
 
+## Summary of all tests so far (2026-11-30)
+
+Variants tested: **4** (two rules × two markets). Rule parameters were fixed before each first test
+and never tuned. The real Al Rajhi Capital US fee is **2.07 USD per order** (from the investor's
+contract note: 89.09 USD order, 1.80 + 15% VAT, apparently a minimum).
+
+| Rule | Market | Raw edge per trade | 10 years on 5,000 SAR after fees (0.5% / 1% risk) | Verdict |
+|---|---|---|---|---|
+| S1 swing pullback | US | +0.115 R | −57% / −71% | Rejected |
+| S2 slow trend | US | +0.203 R | −32% / −22% | Rejected: the 2.07 USD minimum fee is about 0.6 R per round trip at 25 SAR risk |
+| S1 swing pullback | Saudi | +0.058 R (not significant) | −12% / −22% | Rejected |
+| **S2 slow trend** | **Saudi** | **+0.222 R** (95%: +0.153 to +0.291) | **+21% / +47%** (max drawdown −4.4% / −9.8%) | **Passed backtest → practice (paper) phase** |
+
+### S2 Saudi details
+- 20 Saudi large caps, 2016–2026, bars flagged SUSPECT (placeholder rows) excluded.
+- Fees assumed at 0.155% + 15% VAT per order, plus 0.1% slippage. **Al Rajhi's Saudi rate is not verified.**
+- Positive after fees in every window at 1% risk: 2016–19 +21.6%, 2020–22 +17.9%, 2023–26 +2.9%.
+- **Warning:** the raw edge in 2023–2026 alone is **negative** (−0.105 R, 95%: −0.208 to −0.001).
+  The recent period is weak, so practice trading must confirm the rule still works.
+- Robustness (1% risk): ATR stop ×2.4: +30.5%. ×3.6: +48.5%. Breakout 80 days: +55.5%.
+  Breakout 120 days: +47.2%. **Fees doubled: +36.0%.** No variation turned negative.
+- About 11 trades a year, so practice will need months to reach 20 trades.
+- Caveats: survivorship bias (today's large caps), no Saudi market-index filter (TASI not
+  collected yet), Saudi calendar gaps before 2021, unofficial free data.
+- "_usd" fields in the Saudi JSON output are in SAR (the account currency for that run).
+
+### Practical conclusion
+At this account size, frequent trading in US stocks cannot overcome the 2.07 USD minimum fee.
+The only tested approach that survives fees is the slow trend rule in the **Saudi** market.
+
 ## S1 Swing Pullback v1: US. Result: **NOT APPROVED** (2026-11-29)
 
 **Rule** (fixed before testing, not optimised): see `backend/app/strategies/swing_pullback.py`.

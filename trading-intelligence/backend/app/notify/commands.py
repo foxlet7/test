@@ -21,6 +21,10 @@ from app.marketdata.registry import UnknownSymbol, ensure_security, find_securit
 from app.marketdata.yahoo import YahooClient
 from app.portfolio import ledger, levels
 
+# Fee per order when the investor does not type one. US value from an Al Rajhi Capital contract
+# note (2026-11-30): 2.07 USD on an 89.09 USD order = 1.80 + 15% VAT, apparently a minimum.
+DEFAULT_FEE = {"USD": Decimal("2.07"), "SAR": None}
+
 HELP = (
     "<b>Tell me about your trades</b> (after you place them in the Al Rajhi app):\n"
     "/bought NBIS 10 95.20: you bought 10 NBIS at 95.20\n"
@@ -90,9 +94,12 @@ class Commands:
 
     # ---- trades ----
     def _trade(self, side: str, args: list[str]) -> str:
-        fee = Decimal(0)
+        fee: Decimal | None = None
         if len(args) >= 5 and args[-2].lower() == "fee":
-            fee = Decimal(args[-1].replace(",", "."))
+            try:
+                fee = Decimal(args[-1].replace(",", "."))
+            except InvalidOperation:
+                raise CommandError("The fee must be a number, e.g. fee 2.07") from None
             args = args[:-2]
         if len(args) != 3:
             verb = "bought" if side == "BUY" else "sold"
@@ -101,6 +108,9 @@ class Commands:
             raise CommandError("Price source not available right now. Try again in a minute.")
         sec = ensure_security(self.engine, self.prices, args[0])
         qty, price = _num(args[1], "number of shares"), _num(args[2], "price")
+        fee_estimated = fee is None
+        if fee is None:
+            fee = DEFAULT_FEE.get(sec["currency"]) or Decimal(0)
         with self.engine.begin() as c:
             ledger.record_trade(c, sec["id"], sec["currency"], side, qty, price, fee, self.now(), "reported via Telegram")
             lp = levels.latest_price(c, sec["id"], self.now())
@@ -110,6 +120,9 @@ class Commands:
         verb = "Bought" if side == "BUY" else "Sold"
         lines = [f"✅ <b>Recorded:</b> {verb} {fmt(qty, 0) if qty == qty.to_integral() else qty} "
                  f"{html.escape(sec['symbol'])} ({name}) at {fmt(price)} {cur}" + (f", fee {fmt(fee)} {cur}" if fee else "")]
+        if fee and qty * price > 0 and fee / (qty * price) >= Decimal("0.01"):
+            lines.append(f"💡 The fee is {fee / (qty * price):.1%} of this order. Paid again when you sell, the stock must "
+                         f"rise about {2 * fee / (qty * price):.1%} just to break even. Fewer, larger orders cost less.")
         if pos:
             lines.append(f"You now hold {pos.qty.normalize():f} shares, average cost {fmt(pos.avg_cost)} {cur}.")
         else:
@@ -123,8 +136,10 @@ class Commands:
             lines.append("Price history for this stock is being downloaded (a few minutes).")
         if side == "BUY" and pos:
             lines.append(f"\nTip: set a stop-loss so I can warn you: /stop {html.escape(sec['symbol'])} PRICE")
-        if not fee:
-            lines.append("(No fee entered. Add <code>fee 1.5</code> next time for exact profit/loss.)")
+        if fee_estimated and fee:
+            lines.append(f"(Fee not entered: I used your usual {fmt(fee)} {cur}. If it was different, /undo and add e.g. <code>fee 2.07</code>.)")
+        elif fee_estimated:
+            lines.append("(No fee entered. Add e.g. <code>fee 9.50</code> next time for exact profit/loss.)")
         lines.append("Reminder: this only records your trade. I never place orders.")
         return "\n".join(lines)
 

@@ -40,7 +40,7 @@ class Params:
         return asdict(self)
 
 
-def prepare(df: pd.DataFrame) -> pd.DataFrame:
+def prepare(df: pd.DataFrame, params: "Params | None" = None) -> pd.DataFrame:
     """df: index = session date, columns open/high/low/close/volume (floats)."""
     out = df.copy()
     out["sma50"] = sma(out["close"], 50)
@@ -78,3 +78,17 @@ def plan_levels(entry: float, low5: float, atr14: float, params: Params) -> tupl
     stop = min(low5 - params.stop_buffer_atr * atr14, entry - params.stop_atr_min * atr14)
     target = entry + params.target_r * (entry - stop)
     return stop, target
+
+
+# ---- interface used by the backtest engine and the live signal generator ----
+def initial_levels(entry: float, row, params: Params) -> tuple[float, float]:
+    return plan_levels(entry, row["low5"], row["atr14"], params)
+
+
+def update(pos: dict, bar, params: Params) -> str | None:
+    """Called at each close while holding. Returns an exit reason (exit at the close) or None."""
+    if bar["close"] < bar["sma50"]:
+        return "trend broken"
+    if pos["held"] >= params.max_hold:
+        return "time"
+    return None

@@ -12,6 +12,9 @@ from sqlalchemy import text
 from app.backtest.engine import Account, edge_trades, metrics, r_summary, run
 from app.db import get_engine
 from app.strategies import swing_pullback as s1
+from app.strategies import trend_breakout as s2
+
+STRATEGIES = {"S1": s1, "S2": s2}
 
 WINDOWS = [(date(2016, 1, 1), date(2019, 12, 31)), (date(2020, 1, 1), date(2022, 12, 31)), (date(2023, 1, 1), date(2026, 12, 31))]
 
@@ -48,24 +51,42 @@ def load(market: str) -> tuple[dict[str, pd.DataFrame], pd.Series]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--market", default="US")
-    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--strategy", default="S1", choices=sorted(STRATEGIES))
     args = ap.parse_args()
+    strat = STRATEGIES[args.strategy]
     data, regime = load(args.market)
-    params = s1.Params()
-    report: dict = {"strategy": s1.NAME, "version": s1.VERSION, "params": params.as_dict(), "symbols": len(data)}
+    params = strat.Params()
+    report: dict = {"strategy": strat.NAME, "version": strat.VERSION, "params": params.as_dict(), "symbols": len(data)}
 
-    rs = edge_trades(data, regime, params)
+    rs = edge_trades(data, regime, params, strategy=strat)
     report["edge_all"] = r_summary(rs)
-    report["edge_by_window"] = {f"{a.year}-{b.year}": r_summary(edge_trades(data, regime, params, a, b)) for a, b in WINDOWS}
+    report["edge_by_window"] = {
+        f"{a.year}-{b.year}": r_summary(edge_trades(data, regime, params, a, b, strategy=strat)) for a, b in WINDOWS
+    }
 
+    if args.market == "SA":
+        # Saudi: amounts in SAR. Assumed all-in 0.155% + 15% VAT on the commission per order
+        # (published rate of another Saudi broker; Al Rajhi's own rate is not verified).
+        sa_fee = 0.00155 * 1.15
+        base = dict(start_equity=5000.0, fee_min=0.0, fee_per_share=0.0, fee_pct=sa_fee, slippage_pct=0.001)
+        accounts = {
+            "saudi_fee_risk_0.5pct": Account(**base),
+            "saudi_fee_risk_1pct": Account(**base, risk_pct=0.01),
+            "no_fees_risk_0.5pct": Account(start_equity=5000.0, fee_min=0.0, fee_per_share=0.0, slippage_pct=0.0),
+            "no_fees_risk_1pct": Account(start_equity=5000.0, fee_min=0.0, fee_per_share=0.0, slippage_pct=0.0, risk_pct=0.01),
+        }
+    else:
+        # Al Rajhi Capital US: 2.07 USD per order seen on a contract note (1.80 + 15% VAT, a minimum).
+        alrajhi = dict(fee_min=2.07, fee_per_share=0.0)
+        accounts = {
+            "alrajhi_fee_risk_0.5pct": Account(**alrajhi),
+            "alrajhi_fee_risk_1pct": Account(**alrajhi, risk_pct=0.01),
+            "no_fees_risk_0.5pct": Account(fee_min=0.0, fee_per_share=0.0, slippage_pct=0.0),
+            "no_fees_risk_1pct": Account(fee_min=0.0, fee_per_share=0.0, slippage_pct=0.0, risk_pct=0.01),
+        }
     scenarios = {}
-    for name, acct in {
-        "your_account_fee_2usd": Account(),
-        "your_account_fee_1usd": Account(fee_min=1.0, fee_per_share=0.005),
-        "your_account_no_fees": Account(fee_min=0.0, fee_per_share=0.0, slippage_pct=0.0),
-        "your_account_1pct_risk_fee_2usd": Account(risk_pct=0.01),
-    }.items():
-        res = run(data, regime, params, acct)
+    for name, acct in accounts.items():
+        res = run(data, regime, params, acct, strategy=strat)
         m = metrics(res.trades, res.equity, acct.start_equity)
         m.update(skipped_too_small=res.skipped_too_small, skipped_gap=res.skipped_gap, skipped_no_slot=res.skipped_no_slot)
         m["by_window"] = {}
