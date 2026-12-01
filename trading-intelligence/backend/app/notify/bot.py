@@ -23,13 +23,15 @@ from app.marketdata.yahoo import YahooClient
 from app.notify import queue
 from app.notify.commands import HELP, Commands, fmt, signed
 from app.notify.telegram import TelegramClient, TelegramError
-from app.portfolio import ledger, levels
+from app.portfolio import ledger, levels, protect
+from app.signals.engine import ENABLED, SignalEngine
 
 log = logging.getLogger("notifier")
 
 CODE_TTL = timedelta(hours=24)
 BIG_MOVE_PCT = Decimal("5")
 BOT_COMMANDS = [
+    ("ideas", "Recommendations and their results"),
     ("positions", "What I hold and my profit/loss"),
     ("bought", "Record a purchase: /bought NBIS 10 95.20"),
     ("sold", "Record a sale: /sold NBIS 10 101.50"),
@@ -55,12 +57,16 @@ class Bot:
         redis: redis_lib.Redis,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         prices: YahooClient | None = None,
+        risk_pct: float = 0.005,
+        signal_loader=None,
     ):
         self.engine = engine
         self.tg = tg
         self.redis = redis
         self.now = now
         self.commands = Commands(engine, prices, lambda: self.now())
+        kw = {"loader": signal_loader} if signal_loader else {}
+        self.signals = SignalEngine(engine, lambda: self.now(), risk_pct=risk_pct, **kw)
         self._collector_ok: bool | None = None
         self._provider_status: str | None = None
 
@@ -140,6 +146,9 @@ class Bot:
         if cmd in ("/status", "/start"):
             self.tg.send_message(chat, self.status_text())
             return
+        if cmd in ("/ideas", "/practice", "/signals", "/recommendations"):
+            self.tg.send_message(chat, self.signals.practice_text())
+            return
         reply = self.commands.handle(txt)
         self.tg.send_message(chat, reply or HELP)
 
@@ -170,7 +179,8 @@ class Bot:
             lines.append(f"{name}: {'open' if st['state'] == 'OPEN' else 'closed'} ({when}, Riyadh time)")
         lines.append("")
         lines.append(f"Mode: {html.escape(mode or '?')} (practice, no real money)" if mode == "PAPER" else f"Mode: {html.escape(mode or '?')}")
-        lines.append("Trading ideas: not built yet")
+        lines.append("Recommendations: 🇸🇦 Saudi slow-trend rule (practice), scanned after each Saudi close. /ideas")
+        lines.append("🇺🇸 US: no BUY ideas (the 2.07 USD fee makes small US trades lose in testing); SELL alerts for your holdings are on.")
         lines.append("Your holdings: /positions")
         return "\n".join(lines)
 
@@ -267,6 +277,14 @@ class Bot:
                     queue.enqueue(c, f"level:{target['id']}",
                         f"🎯 <b>{sym} reached your target</b>\nPrice {fmt(price)} {cur} ≥ your target {fmt(target['price'])}.\n"
                         f"Consider taking profit (all or part). If you sell, send:\n<code>/sold {sym} SHARES PRICE</code>")
+                if not stop:
+                    ps = protect.suggested_stop(c, p.security_id, p.opened_at)
+                    if ps and price <= Decimal(str(ps)):
+                        queue.enqueue(c, f"protect:{p.security_id}:{now:%Y%m%d}",
+                            f"🔴 <b>SELL suggestion: {sym}</b>\nPrice {fmt(price)} {cur} fell below its protective stop "
+                            f"{fmt(Decimal(str(ps)))} (trend-following exit rule).\nThe uptrend looks broken. If you sell in "
+                            f"Al Rajhi, send <code>/sold {sym} {p.qty.normalize():f} PRICE</code>.\n"
+                            "(Free data, may be ~15 min delayed. Check the price in your app first.)")
                 if lp.get("prev_close"):
                     chg = (price / lp["prev_close"] - 1) * 100
                     if abs(chg) >= BIG_MOVE_PCT:
@@ -282,3 +300,11 @@ class Bot:
                     key = f"summary:{market}:{s.day}"
                     title = f"{'🇺🇸 US' if market == 'US' else '🇸🇦 Saudi'} market closed: your holdings"
                     queue.enqueue(c, key, self.commands.positions_text(title))
+
+    def run_signals(self) -> None:
+        for setup in ENABLED:
+            try:
+                self.signals.manage(setup)
+                self.signals.scan(setup)
+            except Exception:
+                log.exception("signal job failed for %s", setup.market)

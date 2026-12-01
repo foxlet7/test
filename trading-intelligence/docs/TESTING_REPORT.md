@@ -1,5 +1,21 @@
 # Testing Report
 
+## Recommendation engine: 2026-12-01
+
+**Automated: 85 passed.**
+
+Tests cover:
+- risk sizing: loss at the stop including fees within budget, max positions, the 1% ceiling,
+  US minimum fee rejected, cash, stop below entry;
+- the full recommendation flow on synthetic Saudi data: BUY published once per session;
+  practice fill at the next open; stop raised as the price rises; SELL on the stop;
+- "no trade" message naming the closest stocks;
+- stale data never producing a recommendation.
+
+**Real run (Saudi close, Mon 30 Nov 2026):** 20 stocks checked, 1 in an uptrend, 0 at a new high,
+so **no trade**. US slow rule on the real 881.51 USD account (2.07 USD per order), 10 years:
+−46% / −42% / −53% / −44% at 0.5% / 1% / 2% / 3% risk, so US BUY ideas stay off.
+
 ## Holdings and alerts: 2026-11-29
 
 **Automated: 70 passed.** `tests/integration/test_positions_flow.py` simulates the Monday

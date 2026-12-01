@@ -29,6 +29,7 @@ class Position:
     avg_cost: Decimal  # per share, fees included
     cost_basis: Decimal
     realized_pnl: Decimal
+    opened_at: datetime | None = None  # when the current holding started (qty went from 0 to > 0)
 
 
 def real_account(conn: Connection, currency: str) -> int:
@@ -45,7 +46,7 @@ def _events(conn: Connection) -> list:
         conn.execute(
             text(
                 """
-                SELECT l.id, l.type, l.security_id, l.qty, l.price, l.amount, l.ref_event_id,
+                SELECT l.id, l.ts, l.type, l.security_id, l.qty, l.price, l.amount, l.ref_event_id,
                        s.exchange_mic AS mic, s.symbol, s.name_en AS name, s.currency
                 FROM ledger_events l
                 JOIN accounts a ON a.id = l.account_id AND a.kind = 'REAL'
@@ -74,6 +75,8 @@ def positions(conn: Connection, include_closed: bool = False) -> list[Position]:
         )
         fee = fee_of.get(e.id, Decimal(0))
         if e.type == "BUY":
+            if p.qty == 0:
+                p.opened_at = e.ts
             p.cost_basis += e.qty * e.price + fee
             p.qty += e.qty
         else:

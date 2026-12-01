@@ -19,7 +19,7 @@ from sqlalchemy import Engine
 from app.core.money import USD_SAR_PEG
 from app.marketdata.registry import UnknownSymbol, ensure_security, find_security
 from app.marketdata.yahoo import YahooClient
-from app.portfolio import ledger, levels
+from app.portfolio import ledger, levels, protect
 
 # Fee per order when the investor does not type one. US value from an Al Rajhi Capital contract
 # note (2026-11-30): 2.07 USD on an 89.09 USD order = 1.80 + 15% VAT, apparently a minimum.
@@ -33,6 +33,7 @@ HELP = (
     "/stop NBIS 85: warn me if NBIS falls to 85\n"
     "/target NBIS 120: tell me when NBIS reaches 120\n"
     "/positions: what you hold and your profit/loss\n"
+    "/ideas: the system's recommendations and their results\n"
     "/undo: cancel the last /bought or /sold\n"
     "/status: system and market summary\n\n"
     "Saudi stocks use their number, e.g. /bought 2222 50 26.40"
@@ -170,7 +171,7 @@ class Commands:
                 raise CommandError(f"A stop-loss must be below the current price ({fmt(lp['price'])}).")
             if lp and kind == "TARGET" and price <= lp["price"]:
                 raise CommandError(f"A target must be above the current price ({fmt(lp['price'])}).")
-            levels.set_level(c, sec["id"], kind, price)
+            levels.set_level(c, sec["id"], kind, price, self.now())
         icon = "🛑" if kind == "STOP" else "🎯"
         return (f"{icon} {word.capitalize()} for {html.escape(sec['symbol'])} set at {fmt(price)} {sec['currency']}. "
                 "I'll message you when the price reaches it (checked every 5 minutes while the market is open).")
@@ -182,6 +183,7 @@ class Commands:
             pos = ledger.positions(c)
             lv = levels.active_levels(c)
             prices = {p.security_id: levels.latest_price(c, p.security_id, now) for p in pos}
+            pstops = {p.security_id: protect.suggested_stop(c, p.security_id, p.opened_at) for p in pos}
         if not pos:
             return "You have no holdings recorded. Use /bought to add one, e.g. /bought NBIS 10 95.20"
         lines = [f"<b>{title}</b>"]
@@ -209,6 +211,9 @@ class Commands:
                 extras.append(f"stop {fmt(lvl['STOP']['price'])}")
             if "TARGET" in lvl:
                 extras.append(f"target {fmt(lvl['TARGET']['price'])}")
+            ps = pstops.get(p.security_id)
+            if "STOP" not in lvl and ps:
+                extras.append(f"protective stop {fmt(Decimal(str(ps)))} (system)")
             line += "\n   " + (" · ".join(extras) if extras else f"no stop-loss set: /stop {sym} PRICE")
             lines.append(line)
         lines.append(f"\n<b>Open positions P/L: {signed(total_sar)} SAR</b>")

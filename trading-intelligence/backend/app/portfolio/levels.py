@@ -8,7 +8,7 @@ from decimal import Decimal
 from sqlalchemy import Connection, text
 
 
-def set_level(conn: Connection, security_id: int, kind: str, price: Decimal | None) -> None:
+def set_level(conn: Connection, security_id: int, kind: str, price: Decimal | None, now: datetime | None = None) -> None:
     """Replace the active level of this kind. price=None just removes it."""
     conn.execute(
         text(
@@ -19,8 +19,8 @@ def set_level(conn: Connection, security_id: int, kind: str, price: Decimal | No
     )
     if price is not None:
         conn.execute(
-            text("INSERT INTO position_levels (security_id, kind, price) VALUES (:s, :k, :p)"),
-            {"s": security_id, "k": kind, "p": price},
+            text("INSERT INTO position_levels (security_id, kind, price, created_at) VALUES (:s, :k, :p, COALESCE(:t, now()))"),
+            {"s": security_id, "k": kind, "p": price, "t": now},
         )
 
 

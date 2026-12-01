@@ -35,7 +35,8 @@ def main() -> None:
             time.sleep(5)
         return
 
-    bot = Bot(get_engine(), TelegramClient(settings.telegram_bot_token.get_secret_value()), r, prices=YahooClient())
+    bot = Bot(get_engine(), TelegramClient(settings.telegram_bot_token.get_secret_value()), r, prices=YahooClient(),
+              risk_pct=float(settings.practice_risk_pct))
     while _running:
         try:
             bot.ensure_identity()
@@ -56,6 +57,7 @@ def main() -> None:
             if time.monotonic() - last_health >= 60:
                 bot.watch_health()
                 bot.watch_positions()
+                bot.run_signals()
                 last_health = time.monotonic()
             bot.send_pending()
             r.set("telegram:state", "OK")

@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.5.0] - 2026-12-01
+### Added
+- **Recommendation engine** (`app/signals`): after each Saudi close (+60 min) it scans with the
+  slow-trend rule S2, the only rule that passed the 10-year test after fees. It sends BUY ideas
+  with an entry limit, stop-loss, share count, money needed and maximum loss, or a "no trade
+  today" message listing the stocks closest to a BUY. One scan per session. Never from stale data.
+- **Hard risk engine** (`app/signals/risk.py`): loss at the stop including both fees ≤ risk
+  budget (default 0.5%, ceiling 1%). Max 2 positions, max 50% of the account per position,
+  cash check, and rejection when fees would eat the expected gain.
+- **Practice account**: every recommendation is tracked like the backtest. Fill at the next
+  open if within the limit (else expired), trailing stop raised and announced, SELL message on
+  exit. /ideas shows all ideas and results.
+- **Protective SELL alerts for your own holdings**: trailing stop (highest close since you
+  recorded it − 3 × ATR), shown in /positions and alerted when broken (unless you set your own /stop).
+- US recommendations are **off**: on the real 881 USD account the US slow rule lost money at
+  every risk level from 0.5% to 3% (2.07 USD minimum fee per order).
+### Fixed
+- Stop/target creation time uses the application clock (consistent with price timestamps).
+
 ## [0.4.0] - 2026-11-29
 ### Added
 - Record your own trades from Telegram: /bought, /sold (with optional fee), /undo (kept as a

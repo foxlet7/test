@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     primary_market: str = "US"
     # Telegram bot token from @BotFather. Kept secret: never logged or shown.
     telegram_bot_token: SecretStr | None = None
+    # Risk per recommended trade (share of account). Default 0.5%; the risk engine refuses > 1%.
+    practice_risk_pct: Decimal = Field(default=Decimal("0.005"), gt=0, le=Decimal("0.01"))
 
     @field_validator("telegram_bot_token", mode="before")
     @classmethod
