@@ -193,8 +193,25 @@ class IntelEngine:
         return out
 
     # ---------------- on demand ----------------
+    def find(self, query: str) -> tuple[str | None, list[str]]:
+        """Code or company name (English or Arabic) -> (code, other matches)."""
+        q = query.strip().removesuffix(".SR").removesuffix(".sr")
+        with self.engine.connect() as c:
+            rows = c.execute(text("SELECT symbol, coalesce(name_en, '') FROM securities WHERE active")).all()
+        codes = {sym for sym, _ in rows}
+        if q.upper() in codes:
+            return q.upper(), []
+        ql = q.lower()
+        hits = [sym for sym, name in rows
+                if ql in name.lower() or ql in explain.SAUDI_NAMES.get(sym, "").lower()]
+        return (hits[0] if len(hits) == 1 else None), hits
+
     def analyze_symbol(self, symbol: str) -> str:
-        symbol = symbol.upper().removesuffix(".SR")
+        code, hits = self.find(symbol)
+        if code is None and hits:
+            return ("Several companies match. Which one?\n"
+                    + "\n".join(f"/analyze {h}" for h in hits[:8]))
+        symbol = code or symbol.upper().removesuffix(".SR")
         market = "SA" if symbol.isdigit() else "US"
         df, mv, pf, decs = self.analyse(market)
         if symbol not in decs:

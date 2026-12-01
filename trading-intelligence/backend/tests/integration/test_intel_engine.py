@@ -89,3 +89,11 @@ def test_invalidation_leaves_room_for_normal_volatility(setup):
     for s, d in decs.items():
         if d.invalidation:
             assert d.invalidation < df.loc[s, "price"]
+
+
+def test_find_by_name(setup):
+    eng, ids = setup
+    assert eng.find("upa")[0] == "UPA"  # code, any case
+    with get_engine().begin() as c:
+        c.execute(text("UPDATE securities SET name_en = 'Upward Alpha Holdings' WHERE symbol = 'UPA'"))
+    assert eng.find("upward alpha")[0] == "UPA"  # by company name

@@ -163,9 +163,10 @@ class Bot:
                                  "No brief yet. It is produced after each market close (Saudi ~16:00, US ~01:00 Riyadh).")
             return
         if cmd == "/analyze":
-            parts = txt.split()
+            parts = txt.split(maxsplit=1)
             if len(parts) != 2:
-                self.tg.send_message(chat, "Use: /analyze SYMBOL, e.g. /analyze NVDA or /analyze 2222")
+                self.tg.send_message(chat, "Send /analyze and a company name or code, e.g. /analyze aramco, "
+                                           "/analyze أرامكو, /analyze apple or /analyze 2222")
                 return
             self.tg.send_message(chat, "Analysing… (about 10 seconds)")
             try:
