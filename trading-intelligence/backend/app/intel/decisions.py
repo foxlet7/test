@@ -57,7 +57,7 @@ class Decision:
     buy_now: bool = False
     accumulate: bool = False
     invalidation: float | None = None
-    horizon: str = "1–3 months, review monthly"
+    horizon: str = "about 1–3 months"
     target_weight: float = 0.0
     confidence: str = "Low"
     state_note: str | None = None  # for holdings: correction vs deterioration
@@ -65,12 +65,9 @@ class Decision:
 
 def _confidence(row, calib: dict | None, decision: str) -> str:
     cov = float(row.get("coverage", 0))
-    validated = bool(calib and calib.get("validated"))
-    if cov >= 0.95 and validated:
+    if cov >= 0.95 and calib and calib.get("validated"):
         return "High"
-    if cov >= 0.7 and (validated or decision in ("HOLD", "WATCH", "AVOID", "NO_TRADE")):
-        return "Medium"
-    return "Low"
+    return "Medium" if cov >= 0.7 else "Low"
 
 
 def decide(row: pd.Series, mv: MarketView, pf: PortfolioContext, calib: dict | None = None) -> Decision:
@@ -85,31 +82,33 @@ def decide(row: pd.Series, mv: MarketView, pf: PortfolioContext, calib: dict | N
 
     # ---------------- evidence summary (shared) ----------------
     if up_trend:
-        reasons.append("uptrend: price above a rising 200-day average")
+        reasons.append("the price has been rising steadily for months")
     elif price < row["sma200"]:
-        risks.append("below its 200-day average (downtrend)")
+        risks.append("the price has been falling for months")
     f = row.get("s_fundamentals")
     if pd.notna(f):
         if f >= 65:
-            reasons.append("fundamentals in the top third of the market (profitability, growth, valuation)")
+            reasons.append("a strong, profitable, growing company, at a fair price compared with others")
         elif f < 35:
-            risks.append("weak fundamentals versus peers")
+            risks.append("the company's finances look weaker than most others")
         if pd.notna(row.get("f_quality")) and row["f_quality"] < 35 and pd.notna(row.get("f_value")) and row["f_value"] >= 50:
-            risks.append("looks cheap, but quality is low (possibly cheap for a reason)")
+            risks.append("the stock looks cheap, but the business is weak, so it may be cheap for a good reason")
     if float(row["s_participation"]) >= 70:
-        reasons.append("volume is heavier on up days than down days (buying pressure)")
+        reasons.append("more people have been buying it than selling it lately")
     elif float(row["s_participation"]) < 30:
-        risks.append("volume heavier on down days (selling pressure)")
+        risks.append("more people have been selling it than buying it lately")
     react = row.get("c_reaction")
     if react is not None and pd.notna(react):
-        (reasons if react > 0.03 else risks if react < -0.03 else []).append(
-            f"market reaction to latest results: {react:+.0%} vs the market")
+        if react > 0.03:
+            reasons.append(f"investors liked its latest results (it beat the market by {react:.0%} since)")
+        elif react < -0.03:
+            risks.append(f"investors disliked its latest results (it lagged the market by {-react:.0%} since)")
     if bool(row.get("event_risk")):
-        risks.append("results expected within ~10 days (event risk)")
+        risks.append("it reports results in the next ~10 days, and the price can jump or drop sharply then")
     if vol > 0.55:
-        risks.append(f"very volatile ({vol:.0%} a year)")
+        risks.append("its price swings a lot: big ups and downs are normal for it")
     if mv.score < 40:
-        risks.append(f"market environment {mv.regime}")
+        risks.append("the overall market is weak right now")
 
     inval = float(row["invalidation"])
 
@@ -119,23 +118,23 @@ def decide(row: pd.Series, mv: MarketView, pf: PortfolioContext, calib: dict | N
         gain = price / h.avg_cost - 1 if h.avg_cost else 0.0
         broken_trend = price < row["sma200"] and row["sma50"] < row["sma200"] and tech < 35
         if broken_trend and score < 45:
-            dec, note = "SELL", "thesis broken: long-term trend has turned down and the overall score is weak"
+            dec, note = "SELL", "the reasons for owning it are gone, because its price has been falling for months and it now rates poorly against other stocks"
         elif pd.notna(f) and f < 20 and score < 40:
-            dec, note = "SELL", "fundamentals deteriorated well below peers"
+            dec, note = "SELL", "the company's finances have become much weaker than other companies'"
         elif h.weight > 0.40:
-            dec, note = "REDUCE", f"position is {h.weight:.0%} of the portfolio (concentration risk)"
+            dec, note = "REDUCE", f"it is {h.weight:.0%} of your money, which is too much in one stock"
         elif extended and gain > 0.25 and float(row["ext_atr"]) > 6:
-            dec, note = "REDUCE", "price far above its trend after a strong gain: consider taking partial profit"
+            dec, note = "REDUCE", "it has jumped a lot, so consider selling part of it to lock in some profit"
         elif score < 42 and not up_trend:
-            dec, note = "REDUCE", "score and trend weakening: lower the exposure, keep watching"
+            dec, note = "REDUCE", "it is getting weaker, so consider selling part of it and keep watching the rest"
         else:
             dec = "HOLD"
             if price < sma50 and price > row["sma200"]:
-                note = "normal correction inside a long-term uptrend: thesis intact"
+                note = "it dipped a little, but its long-term rise is intact; this looks like a normal dip"
             elif up_trend:
-                note = "trend and evidence intact"
+                note = "everything still looks fine"
             else:
-                note = "no clear deterioration yet: keep under review"
+                note = "nothing clearly wrong yet; I'm keeping an eye on it"
         d = Decision(sym, dec, score, True, reasons, risks, invalidation=round(inval, 2), state_note=note)
         d.confidence = _confidence(row, calib, dec)
         return d
@@ -155,32 +154,36 @@ def decide(row: pd.Series, mv: MarketView, pf: PortfolioContext, calib: dict | N
     if dec in ("STRONG_BUY", "BUY"):
         if extended:
             dec = "WATCH"
-            risks.append(f"price is stretched above its 50-day average: wait for a pullback toward {sma50 + atr14:.2f}")
+            risks.append(f"it has risen too far too fast, so it's better to wait for a dip to about {sma50 + atr14:.2f}")
         if float(row.get("coverage", 1)) < 0.7 and dec == "STRONG_BUY":
             dec = "BUY"
         if bool(row.get("event_risk")) and dec == "STRONG_BUY":
             dec = "BUY"
         if mv.score < 30:
             dec = "WATCH"
-            risks.append("bearish market: waiting is preferred")
+            risks.append("the overall market is falling, so waiting is safer")
     if dec in ("STRONG_BUY", "BUY"):
         if len(pf.holdings) >= MAX_HOLDINGS:
             w = pf.weakest()
             if w is None or score < w.score + BETTER_THAN_HOLDING_BY:
                 dec = "WATCH"
-                risks.append("not clearly better than what you already hold (portfolio is full)")
+                risks.append("it isn't clearly better than the stocks you already own")
             else:
-                reasons.append(f"stronger than your weakest holding {w.symbol} ({w.score:.0f})")
+                reasons.append(f"it rates better than {w.symbol}, which you own")
+        if pf.total_value and price > MAX_POSITION_WEIGHT * pf.total_value:
+            dec = "WATCH"
+            risks.append(f"one share ({price:,.0f}) costs more than I'd put into a single stock for your account "
+                         f"(about {MAX_POSITION_WEIGHT * pf.total_value:,.0f})")
         sector = row.get("sector")
         if sector and pf.sector_weight(sector) >= MAX_SECTOR_WEIGHT:
             dec = "WATCH"
-            risks.append(f"you already have {pf.sector_weight(sector):.0%} in {sector}")
+            risks.append(f"you already have {pf.sector_weight(sector):.0%} of your money in {sector} companies")
         if pf.returns is not None and sym in pf.returns:
             for hs in pf.holdings:
                 if hs in pf.returns:
                     c = pf.returns[sym].corr(pf.returns[hs])
                     if pd.notna(c) and c > 0.85:
-                        risks.append(f"moves almost in step with your {hs} (correlation {c:.2f})")
+                        risks.append(f"it tends to move together with your {hs}, so it wouldn't spread your risk")
                         if dec == "STRONG_BUY":
                             dec = "BUY"
 

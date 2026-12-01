@@ -216,7 +216,7 @@ class Commands:
                 extras.append(f"target {fmt(lvl['TARGET']['price'])}")
             ps = pstops.get(p.security_id)
             if "STOP" not in lvl and ps:
-                extras.append(f"protective stop {fmt(Decimal(str(ps)))} (system)")
+                extras.append(f"safety sell level {fmt(Decimal(str(ps)))} (set by the system)")
             line += "\n   " + (" · ".join(extras) if extras else f"no stop-loss set: /stop {sym} PRICE")
             lines.append(line)
         lines.append(f"\n<b>Open positions P/L: {signed(total_sar)} SAR</b>")

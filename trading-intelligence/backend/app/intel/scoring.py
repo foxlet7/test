@@ -49,18 +49,22 @@ def market_view(u: Universe, t: date) -> MarketView:
     vol_hist = ix["vol60"].dropna().iloc[-756:]
     vol_pct = float((vol_hist <= last["vol60"]).mean() * 100) if len(vol_hist) else 50.0
     score = 0.45 * trend_pts + 0.40 * breadth + 0.15 * (100 - vol_pct)
-    notes = [f"{'Uptrend' if last['close'] > last['sma200'] else 'Below its 200-day average'}",
-             f"{breadth:.0f}% of stocks above their 200-day average", f"volatility at the {vol_pct:.0f}th percentile of 3 years"]
+    notes = [("the market has been rising for months" if last["close"] > last["sma200"] else "the market has been falling for months"),
+             f"{breadth:.0f}% of stocks are in a long-term rise"]
+    if vol_pct >= 85:
+        notes.append("prices are moving more wildly than usual")
+    elif vol_pct <= 25:
+        notes.append("prices are calm")
     if score >= 65:
-        regime = "bullish"
+        regime = "rising"
     elif score >= 45:
         regime = "mixed"
     elif score >= 30:
         regime = "weak"
     else:
-        regime = "bearish"
+        regime = "falling"
     if vol_pct >= 85:
-        regime += ", high volatility"
+        regime += " and jumpy"
     return MarketView(round(float(score), 1), regime, bool(last["close"] > last["sma200"]), round(breadth, 1),
                       round(vol_pct, 1), notes)
 

@@ -68,8 +68,8 @@ def test_daily_run_journal_brief_and_sell(setup):
         sell = c.execute(text("SELECT body FROM notifications WHERE dedup_key = 'intel:US:2026-11-30:DOWNH'")).scalar()
     assert rows["DOWNH"] in ("SELL", "REDUCE")  # the held stock broke its trend
     assert rows["UPA"] in ("STRONG_BUY", "BUY", "WATCH")
-    assert brief and "investment brief" in brief and "DOWNH" in brief
-    assert sell and ("SELL" in sell or "REDUCE" in sell) and "Analysis, not a guarantee" in sell
+    assert brief and "daily summary" in brief and "DOWNH" in brief
+    assert sell and ("Sell" in sell) and "not a guarantee" in sell
     with pytest.raises(Exception):  # the journal is append-only
         with get_engine().begin() as c:
             c.execute(text("UPDATE decisions SET decision = 'BUY'"))
@@ -78,7 +78,7 @@ def test_daily_run_journal_brief_and_sell(setup):
 def test_analyze_symbol(setup):
     eng, ids = setup
     out = eng.analyze_symbol("UPA")
-    assert "UPA" in out and "score" in out
+    assert "UPA" in out and "Rating" in out
     assert "not in the analysed universe" in eng.analyze_symbol("ZZZZ")
 
 

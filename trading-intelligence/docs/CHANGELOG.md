@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.1] - 2026-12-01
+### Changed
+- **All engine messages rewritten for a non-expert:**
+  - plain labels: "Buy idea", "Keep it", "Sell part of it", "Sell it", "Worth watching";
+  - "What to do" first, then "Good signs" / "Warning signs";
+  - a plain-word quick check (strong / OK / weak);
+  - "Sell if it falls below X, which would mean this idea was wrong" instead of "thesis invalidation";
+  - "how reliable is this" in words;
+  - your shares, purchase price and current gain shown for holdings.
+  A test fails if jargon appears (thesis, volatility, regime, 200-day, correlation, exposure, confidence).
+- Affordability: a stock whose single share costs more than the maximum position for your account
+  becomes "Worth watching" instead of a buy idea. US validation re-run: +8.4%/yr (was +5.7%),
+  still below SPY's +10.7%/yr. The score is still not validated as predictive.
+- Reliability says "Medium" (not "Low") when data is complete but the model is unproven.
+
 ## [0.6.0] - 2026-12-01
 ### Added
 - **Investment engine intel-1** (`app/intel`), replacing the S2 breakout scan.

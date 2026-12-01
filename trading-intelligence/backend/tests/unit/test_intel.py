@@ -47,19 +47,19 @@ def test_bearish_market_turns_buy_into_watch():
 
 def test_cheap_for_a_reason_is_flagged():
     d = decide(row(f_quality=20, f_value=80, score=60), BULL, empty_pf())
-    assert any("cheap for a reason" in r for r in d.risks)
+    assert any("cheap for a good reason" in r for r in d.risks)
 
 
 def test_holding_in_normal_correction_is_hold_not_sell():
     pf = PortfolioContext(1000, 500, {"TEST": Holding("TEST", 5, 95, 470, 0.3, "Technology", 60)})
     d = decide(row(price=94, sma50=97, sma200=90, score=58, s_technical=55), BULL, pf)
-    assert d.decision == "HOLD" and "normal correction" in d.state_note
+    assert d.decision == "HOLD" and "normal dip" in d.state_note
 
 
 def test_holding_with_broken_thesis_is_sell():
     pf = PortfolioContext(1000, 500, {"TEST": Holding("TEST", 5, 95, 400, 0.3, "Technology", 40)})
     d = decide(row(price=80, sma50=85, sma200=90, score=35, s_technical=20), BULL, pf)
-    assert d.decision == "SELL" and "thesis broken" in d.state_note
+    assert d.decision == "SELL" and "reasons for owning it are gone" in d.state_note
 
 
 def test_concentrated_holding_is_reduced():
@@ -70,7 +70,7 @@ def test_concentrated_holding_is_reduced():
 def test_full_portfolio_requires_a_clearly_better_idea():
     hs = {f"H{i}": Holding(f"H{i}", 1, 10, 150, 0.15, f"S{i}", 70) for i in range(5)}
     d = decide(row(score=74, sector="Other"), BULL, PortfolioContext(1000, 100, hs))
-    assert d.decision == "WATCH" and any("not clearly better" in r for r in d.risks)
+    assert d.decision == "WATCH" and any("isn't clearly better" in r for r in d.risks)
 
 
 def test_sector_concentration_blocks_new_buy():
@@ -110,3 +110,22 @@ def test_fundamentals_are_point_in_time_and_period_matched():
     partial = fundamentals_at(facts[~((facts["metric"] == "net_income") & (facts["period_end"] == D(2025, 12, 31)))],
                               D(2026, 6, 1), 10.0)
     assert partial["net_margin"] == 0.2  # 2024/2024, not 2024 profit over 2025 revenue
+
+
+def test_messages_use_plain_language():
+    from app.intel.explain import decision_text
+
+    jargon = ["thesis", "volatil", "regime", "ATR", "200-day", "percentile", "correlation", "exposure", "confidence"]
+    pf = PortfolioContext(1000, 500, {"TEST": Holding("TEST", 5, 95, 400, 0.3, "Technology", 40)})
+    for r, pfx in ((row(), empty_pf()), (row(ext_atr=6.0, sma50=88.0, sma200=80.0, invalidation=85.0), empty_pf()),
+                   (row(price=80, sma50=85, sma200=90, score=35, s_technical=20, vol60=0.7), pf)):
+        d = decide(r, BEAR if r["price"] == 80 else BULL, pfx)
+        text = decision_text(d, r, BULL, "US", "USD", None, 1000.0, 4.14).lower()
+        for word in jargon:
+            assert word.lower() not in text, (word, d.decision)
+
+
+def test_unaffordable_stock_is_not_a_buy_for_a_small_account():
+    d = decide(row(price=430.0, sma50=420.0, sma200=380.0, atr14=8.0, invalidation=400.0), BULL,
+               PortfolioContext(881.0, 306.0, {}))
+    assert d.decision == "WATCH" and any("costs more than" in r for r in d.risks)

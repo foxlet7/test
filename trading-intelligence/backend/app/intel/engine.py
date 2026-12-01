@@ -99,7 +99,7 @@ class IntelEngine:
             if now - session.close < timedelta(hours=4):
                 return "waiting for data"
             self._enqueue(f"intel:stale:{market}:{session.day}",
-                          f"⚠️ {market} analysis for {session.day:%a %d %b} skipped: prices not updated. No decisions from stale data.")
+                          f"⚠️ {'US' if market == 'US' else 'Saudi'} summary for {session.day:%a %d %b} skipped: the latest prices didn't arrive, and I don't give advice on old prices.")
             return "stale"
         df = df[df["price_date"] == session.day]
         cal = calibration(market)
@@ -143,7 +143,21 @@ class IntelEngine:
         order = {"STRONG_BUY": 0, "BUY": 1, "WATCH": 2}
         ranked = sorted([d for s, d in decs.items() if s in df.index and not d.held and d.decision in order],
                         key=lambda d: (order[d.decision], -d.score))
-        ranked_rows = [(d.symbol, d.decision, d.score, (d.reasons[:1] or d.risks[:1] or [""])[0]) for d in ranked]
+        def best_reason(d):
+            # the most telling reason first: results, company, buyers; the generic trend last
+            for key in ("results", "company", "buying", "rates better"):
+                for r in d.reasons:
+                    if key in r:
+                        return r
+            return (d.reasons[:1] or [""])[0]
+
+        def why(d):
+            good = best_reason(d)
+            if d.decision == "WATCH" and d.risks:
+                return (good + "; " if good else "") + "not yet: " + d.risks[-1]
+            return good or (d.risks[:1] or [""])[0]
+
+        ranked_rows = [(d.symbol, d.decision, d.score, why(d)) for d in ranked]
         hold_rows = [(s, decs[s].decision, decs[s].score, decs[s].state_note) for s in sorted(held) if s in decs]
         brief = explain.brief_text(market, session.day, mv, ranked_rows, hold_rows, changes)
         self._enqueue(f"intel:brief:{market}:{session.day}", brief)
@@ -154,7 +168,8 @@ class IntelEngine:
         r = df.loc[d.symbol]
         value = pf.total_value or None
         fee = MARKETS[market]["fee_round_trip"](d.target_weight * value) if value else None
-        return explain.decision_text(d, r, mv, market, MARKETS[market]["currency"], cal, value, fee)
+        return explain.decision_text(d, r, mv, market, MARKETS[market]["currency"], cal, value, fee,
+                                     holding=pf.holdings.get(d.symbol))
 
     def _previous(self, market: str, before) -> dict[str, str]:
         with self.engine.connect() as c:
@@ -168,6 +183,18 @@ class IntelEngine:
     def _enqueue(self, key: str, body: str) -> None:
         with self.engine.begin() as c:
             queue.enqueue(c, key, body)
+
+    def preview(self, market: str) -> list[str]:
+        """The messages a run would send, without journaling or sending anything (for checks/demos)."""
+        df, mv, pf, decs = self.analyse(market)
+        cal = calibration(market)
+        out = []
+        order = {"STRONG_BUY": 0, "BUY": 1, "WATCH": 2}
+        ideas = sorted([d for d in decs.values() if not d.held and d.decision in ("STRONG_BUY", "BUY")],
+                       key=lambda d: (order[d.decision], -d.score))[:MAX_NEW_IDEAS_PER_DAY]
+        for d in ideas + [decs[s] for s in pf.holdings if s in decs]:
+            out.append(self._detail(d, df, mv, market, pf, cal))
+        return out
 
     # ---------------- on demand ----------------
     def analyze_symbol(self, symbol: str) -> str:

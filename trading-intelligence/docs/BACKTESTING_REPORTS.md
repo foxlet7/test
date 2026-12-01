@@ -12,7 +12,7 @@ invalidation was checked daily.
 | Same period | US: total / per year / max drawdown | Saudi: total / per year / max drawdown |
 |---|---|---|
 | Old engine (S2, 0.5–1% risk) | −63% to −77% / −9.5% to −13.6% / −66% to −77% | +21% to +47% / +1.9% to +4.0% / −4% to −10% |
-| **New engine intel-1** | **+72.5% / +5.7% / −31.0%** (96 orders, 199 USD fees) | **+105.4% / +7.5% / −31.0%** (159 orders) |
+| **New engine intel-1** (v0.6.1, with the affordability rule) | **+123.1% / +8.4% / −31.0%** (93 orders, 193 USD fees). v0.6.0 without the rule: +72.5% / +5.7% | **+105.4% / +7.5% / −31.0%** (159 orders) |
 | New engine without fundamentals and catalysts | +36.8% / +3.2% / −25.7% | n/a (no Saudi fundamentals) |
 | Buy and hold SPY (1 order) | +173.1% / +10.7% / −28.4% | — |
 | Equal weight of all stocks (no costs; inflated by survivorship) | +416% / +18.0% / −37.9% | +134.7% / +9.0% / −34.1% |
@@ -33,7 +33,7 @@ to fit this. That would be fitting one decade's result.
 **Verdict:**
 - The new engine is a large improvement over the old one: positive returns, few trades,
   WAIT/NO TRADE when appropriate, and a −31% max drawdown instead of −66% to −77%.
-- In the US it did **not** beat holding an S&P 500 fund. In Saudi it roughly matched holding the
+- In the US it did **not** beat holding an S&P 500 fund (8.4% vs 10.7% a year). In Saudi it roughly matched holding the
   20 stocks equally.
 - It is a disciplined analysis and decision tool, not proven stock-picking skill. The decision
   journal and /performance will measure its live record from now on.

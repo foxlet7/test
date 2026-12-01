@@ -321,10 +321,10 @@ class Bot:
                     ps = protect.suggested_stop(c, p.security_id, p.opened_at)
                     if ps and price <= Decimal(str(ps)):
                         queue.enqueue(c, f"protect:{p.security_id}:{now:%Y%m%d}",
-                            f"🔴 <b>SELL suggestion: {sym}</b>\nPrice {fmt(price)} {cur} fell below its protective stop "
-                            f"{fmt(Decimal(str(ps)))} (trend-following exit rule).\nThe uptrend looks broken. If you sell in "
-                            f"Al Rajhi, send <code>/sold {sym} {p.qty.normalize():f} PRICE</code>.\n"
-                            "(Free data, may be ~15 min delayed. Check the price in your app first.)")
+                            f"🔴 <b>Consider selling {sym}</b>\nThe price ({fmt(price)} {cur}) fell below its safety level "
+                            f"{fmt(Decimal(str(ps)))}. Its rise seems to be over, and selling now limits further losses.\n"
+                            f"If you sell in the Al Rajhi app, then send <code>/sold {sym} {p.qty.normalize():f} PRICE</code>.\n"
+                            "(My prices can be ~15 minutes late, so check the price in your app first.)")
                 if lp.get("prev_close"):
                     chg = (price / lp["prev_close"] - 1) * 100
                     if abs(chg) >= BIG_MOVE_PCT:
