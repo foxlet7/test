@@ -1,5 +1,30 @@
 # Backtesting Reports
 
+## Long-horizon tests on the real US account (881.51 USD, 2.07 USD per order), 2026-12-01
+
+The investor asked for "smart, not quick" trading. All rules were pre-registered before testing.
+The period is Sep 2017 to Nov 2026 (after the 200-day warm-up). Prices only (dividends not
+included in either side).
+
+| Approach | Total | Per year | Max drawdown | Orders / year | Fees |
+|---|---|---|---|---|---|
+| S3 monthly ETF rotation, best 2 of 15 (+TLT/GLD when risk-off) | +4.1% | +0.4% | −26.3% | 17.8 | 339 USD |
+| S3 variant, best 1 | +26.2% | +2.6% | −26.4% | 12.3 | 234 USD |
+| **Buy and hold SPY** | **+164.5%** | **+11.1%** | −30.2% | 1 order | 2 USD |
+| Buy and hold QQQ | +350.4% | +17.8% | −35.6% | 1 order | 2 USD |
+| SPY, held only above its 200-day average (checked monthly) | +73.9% | +6.2% | −21.9% | 2.1 | 39 USD |
+| QQQ, held only above its 200-day average (checked monthly) | +199.1% | +12.6% | −27.2% | 1.4 | 27 USD |
+
+**Finding:** on this account, buying a broad index fund once and holding it beat every active
+rule tested (S1, S2, S3) by a wide margin. The monthly trend filter reduced the worst drop by
+8–9 points but cost about 5 points of return per year.
+
+**Caveats:** one decade, and an exceptionally strong one for US tech (QQQ). Past results do not
+guarantee future ones. QQQ is concentrated in a few large tech companies.
+
+Variants tested in total: 10 (S1 and S2 on two markets, the US risk levels, S3 top 2 and top 1,
+SPY/QQQ timing).
+
 ## Summary of all tests so far (2026-11-30)
 
 Variants tested: **4** (two rules × two markets). Rule parameters were fixed before each first test
