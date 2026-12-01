@@ -4,7 +4,7 @@ A personal advisory system for the Saudi Exchange (Tadawul) and US equities (NAS
 It analyses markets, proposes trades and enforces a hard risk policy. **It never places orders.**
 The investor carries out every trade by hand and records it in the ledger.
 
-> **Status: Milestone 2 (local environment + database) built and tested.** Primary market: US.
+> **Status: v0.6, investment engine intel-1** (see [docs/INVESTMENT_ENGINE.md](docs/INVESTMENT_ENGINE.md)). Primary market: US.
 > Runs on the investor's Windows laptop: see [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
 > Nothing in this repository is investment advice, and no performance figure has been measured yet.
 

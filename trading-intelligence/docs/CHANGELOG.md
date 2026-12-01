@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.6.0] - 2026-12-01
+### Added
+- **Investment engine intel-1** (`app/intel`), replacing the S2 breakout scan.
+  - Six-dimension score: market and sector 15%, business and value 20%, price structure 20%,
+    volume participation 15%, catalysts 15%, risk 15%.
+  - Decisions: STRONG BUY, BUY, WATCH, HOLD, REDUCE, SELL, AVOID, NO TRADE.
+  - Entry zone, thesis invalidation level (at least 2 ATR away), horizon, portfolio-aware
+    sizing, sector/correlation/"better than what you hold" checks.
+  - Daily brief per market, separate messages only for actionable changes (max 3 new ideas a
+    day), and an append-only decision journal.
+  - Telegram: /brief, /analyze SYMBOL, /cash, /performance.
+- SEC EDGAR integration: point-in-time financial facts, 8-K events, sector codes, refreshed daily.
+- US universe expanded to ~320 large companies plus 17 ETFs. Walk-forward validation
+  (`python -m app.intel.backtest`) with score-predictiveness tests and calibration.json.
+- Risk policy v0.2: investment-mode sizing (20–25% per idea, max 3% portfolio loss if
+  invalidated, max 5 holdings, max 50% per sector).
+### Results (honest)
+- US: +5.7%/yr vs SPY +10.7%/yr (old engine −9.5%/yr). Saudi: +7.5%/yr vs equal-weight +9.0%/yr.
+- The score is not validated as predictive in either market (see BACKTESTING_REPORTS.md).
+### Changed
+- The S2 breakout scan is retired. Its open practice positions are still managed until closed.
+- Notifier memory limit 1.5 GB (the engine analyses ~340 stocks).
+
 ## [0.5.0] - 2026-12-01
 ### Added
 - **Recommendation engine** (`app/signals`): after each Saudi close (+60 min) it scans with the

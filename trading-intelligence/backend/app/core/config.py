@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     primary_market: str = "US"
     # Telegram bot token from @BotFather. Kept secret: never logged or shown.
     telegram_bot_token: SecretStr | None = None
+    # SEC asks automated clients to identify themselves: "Name email". Generic default if unset.
+    sec_user_agent: str = "TradingIntelligence personal research tool admin@example.com"
     # Risk per recommended trade (share of account). Default 0.5%; the risk engine refuses > 1%.
     practice_risk_pct: Decimal = Field(default=Decimal("0.005"), gt=0, le=Decimal("0.01"))
 

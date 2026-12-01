@@ -24,6 +24,7 @@ from app.notify import queue
 from app.notify.commands import HELP, Commands, fmt, signed
 from app.notify.telegram import TelegramClient, TelegramError
 from app.portfolio import ledger, levels, protect
+from app.intel.engine import IntelEngine, set_cash
 from app.signals.engine import ENABLED, SignalEngine
 
 log = logging.getLogger("notifier")
@@ -31,7 +32,10 @@ log = logging.getLogger("notifier")
 CODE_TTL = timedelta(hours=24)
 BIG_MOVE_PCT = Decimal("5")
 BOT_COMMANDS = [
-    ("ideas", "Recommendations and their results"),
+    ("brief", "Today's investment brief"),
+    ("analyze", "Full analysis of a stock: /analyze NVDA"),
+    ("cash", "Tell me your cash: /cash 306.78 USD"),
+    ("performance", "How past decisions turned out"),
     ("positions", "What I hold and my profit/loss"),
     ("bought", "Record a purchase: /bought NBIS 10 95.20"),
     ("sold", "Record a sale: /sold NBIS 10 101.50"),
@@ -59,6 +63,7 @@ class Bot:
         prices: YahooClient | None = None,
         risk_pct: float = 0.005,
         signal_loader=None,
+        intel_loader=None,
     ):
         self.engine = engine
         self.tg = tg
@@ -67,6 +72,7 @@ class Bot:
         self.commands = Commands(engine, prices, lambda: self.now())
         kw = {"loader": signal_loader} if signal_loader else {}
         self.signals = SignalEngine(engine, lambda: self.now(), risk_pct=risk_pct, **kw)
+        self.intel = IntelEngine(engine, lambda: self.now(), loader=intel_loader)
         self._collector_ok: bool | None = None
         self._provider_status: str | None = None
 
@@ -146,8 +152,43 @@ class Bot:
         if cmd in ("/status", "/start"):
             self.tg.send_message(chat, self.status_text())
             return
-        if cmd in ("/ideas", "/practice", "/signals", "/recommendations"):
+        if cmd in ("/ideas", "/practice", "/signals"):
             self.tg.send_message(chat, self.signals.practice_text())
+            return
+        if cmd in ("/brief", "/recommendations"):
+            with self.engine.connect() as c:
+                body = c.execute(text("SELECT body FROM notifications WHERE dedup_key LIKE 'intel:brief:%' "
+                                      "ORDER BY created_at DESC LIMIT 2")).scalars().all()
+            self.tg.send_message(chat, "\n\n".join(body) if body else
+                                 "No brief yet. It is produced after each market close (Saudi ~16:00, US ~01:00 Riyadh).")
+            return
+        if cmd == "/analyze":
+            parts = txt.split()
+            if len(parts) != 2:
+                self.tg.send_message(chat, "Use: /analyze SYMBOL, e.g. /analyze NVDA or /analyze 2222")
+                return
+            self.tg.send_message(chat, "Analysing… (about 10 seconds)")
+            try:
+                self.tg.send_message(chat, self.intel.analyze_symbol(parts[1]))
+            except Exception:
+                log.exception("analyze failed")
+                self.tg.send_message(chat, "Sorry, the analysis failed. Try again in a minute.")
+            return
+        if cmd == "/performance":
+            self.tg.send_message(chat, self.intel.performance_text())
+            return
+        if cmd == "/cash":
+            parts = txt.replace(",", ".").split()
+            try:
+                amount = float(parts[1])
+                cur = (parts[2] if len(parts) > 2 else "USD").upper()
+                if cur not in ("USD", "SAR") or amount < 0:
+                    raise ValueError
+            except (IndexError, ValueError):
+                self.tg.send_message(chat, "Use: /cash 306.78 USD (or SAR). This is the cash available to invest.")
+                return
+            set_cash(self.engine, cur, amount)
+            self.tg.send_message(chat, f"💵 Cash set: {amount:,.2f} {cur}. Position sizes will use it.")
             return
         reply = self.commands.handle(txt)
         self.tg.send_message(chat, reply or HELP)
@@ -179,8 +220,7 @@ class Bot:
             lines.append(f"{name}: {'open' if st['state'] == 'OPEN' else 'closed'} ({when}, Riyadh time)")
         lines.append("")
         lines.append(f"Mode: {html.escape(mode or '?')} (practice, no real money)" if mode == "PAPER" else f"Mode: {html.escape(mode or '?')}")
-        lines.append("Recommendations: 🇸🇦 Saudi slow-trend rule (practice), scanned after each Saudi close. /ideas")
-        lines.append("🇺🇸 US: no BUY ideas (the 2.07 USD fee makes small US trades lose in testing); SELL alerts for your holdings are on.")
+        lines.append("Investment engine: analyses 🇺🇸 US and 🇸🇦 Saudi stocks after each close. /brief · /analyze SYMBOL")
         lines.append("Your holdings: /positions")
         return "\n".join(lines)
 
@@ -302,9 +342,15 @@ class Bot:
                     queue.enqueue(c, key, self.commands.positions_text(title))
 
     def run_signals(self) -> None:
+        # The old S2 breakout scan is retired (superseded by the investment engine); open practice
+        # positions it created are still managed until they close.
         for setup in ENABLED:
             try:
                 self.signals.manage(setup)
-                self.signals.scan(setup)
             except Exception:
-                log.exception("signal job failed for %s", setup.market)
+                log.exception("practice management failed for %s", setup.market)
+        for market in ("SA", "US"):
+            try:
+                self.intel.run(market)
+            except Exception:
+                log.exception("investment engine failed for %s", market)

@@ -1,5 +1,25 @@
 # Testing Report
 
+## Investment engine intel-1: 2026-12-01
+
+**Automated: 101 passed.** New tests cover:
+- decision rules: no buying a broken trend; WAIT when the price is stretched; bearish market →
+  WATCH; "cheap for a reason" flagged; a correction is HOLD and a broken thesis is SELL;
+  concentration → REDUCE; a full portfolio needs a clearly better idea; sector cap; loss if
+  invalidated capped at 3%;
+- percentile direction;
+- point-in-time, period-matched fundamentals;
+- the engine end to end: one run per session, journal append-only, brief and SELL messages,
+  /analyze, invalidation at least 2 ATR away.
+
+Bugs found and fixed during validation:
+- profit and revenue from different fiscal years were being paired (Mastercard);
+- holdings were valued at zero on days without a valid price (false −81% drawdown);
+- the invalidation level was too tight (−0.7% for Aramco, below normal noise).
+
+Live dry run (Saudi, close of 30 Nov 2026): market bearish (26/100), so the best stock (2222,
+score 78) was WATCH, not BUY. No forced trades.
+
 ## Recommendation engine: 2026-12-01
 
 **Automated: 85 passed.**

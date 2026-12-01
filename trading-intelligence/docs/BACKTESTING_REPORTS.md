@@ -1,5 +1,45 @@
 # Backtesting Reports
 
+## Investment engine intel-1 (2026-12-01)
+
+### Results (walk-forward, Jan 2017 to Nov 2026, point-in-time data)
+
+Each month-end the engine scored the universe using only information available then (SEC facts by
+filing date), made its decisions, and a portfolio of the investor's real size executed them at the
+next open: US 881.51 USD with 2.07 USD per order, Saudi 5,000 SAR with 0.18% per order. Thesis
+invalidation was checked daily.
+
+| Same period | US: total / per year / max drawdown | Saudi: total / per year / max drawdown |
+|---|---|---|
+| Old engine (S2, 0.5–1% risk) | −63% to −77% / −9.5% to −13.6% / −66% to −77% | +21% to +47% / +1.9% to +4.0% / −4% to −10% |
+| **New engine intel-1** | **+72.5% / +5.7% / −31.0%** (96 orders, 199 USD fees) | **+105.4% / +7.5% / −31.0%** (159 orders) |
+| New engine without fundamentals and catalysts | +36.8% / +3.2% / −25.7% | n/a (no Saudi fundamentals) |
+| Buy and hold SPY (1 order) | +173.1% / +10.7% / −28.4% | — |
+| Equal weight of all stocks (no costs; inflated by survivorship) | +416% / +18.0% / −37.9% | +134.7% / +9.0% / −34.1% |
+
+**Does the score predict returns?** Monthly rank correlation between score and later returns:
+
+| Market | 3 months | 6 months | 12 months |
+|---|---|---|---|
+| US (319 stocks) | −0.016 (t −0.5) | −0.003 | −0.021 |
+| Saudi (20 stocks) | +0.043 (t 0.8) | +0.106 (t 1.4) | +0.090 |
+
+**No market shows statistically significant predictive power**, so `calibration.json` marks both
+as *not validated*. Live confidence is therefore never "High", and every expected-return line
+says the score is unproven. By dimension (US), only Risk was significant, and it was *negative*
+(t ≈ −2.4): calm, low-volatility stocks lagged during 2017–2026. The weights were **not** changed
+to fit this. That would be fitting one decade's result.
+
+**Verdict:**
+- The new engine is a large improvement over the old one: positive returns, few trades,
+  WAIT/NO TRADE when appropriate, and a −31% max drawdown instead of −66% to −77%.
+- In the US it did **not** beat holding an S&P 500 fund. In Saudi it roughly matched holding the
+  20 stocks equally.
+- It is a disciplined analysis and decision tool, not proven stock-picking skill. The decision
+  journal and /performance will measure its live record from now on.
+
+Full method: docs/INVESTMENT_ENGINE.md.
+
 ## Long-horizon tests on the real US account (881.51 USD, 2.07 USD per order), 2026-12-01
 
 The investor asked for "smart, not quick" trading. All rules were pre-registered before testing.

@@ -101,7 +101,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256m
+          memory: 1536m  # the investment engine analyses ~300 stocks
 
 volumes:
   db_data:

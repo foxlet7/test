@@ -1,6 +1,6 @@
 # Risk Policy
 
-Status: DRAFT for approval · Version 0.1 · The rules here are enforced in `backend/app/risk/`. No
+Status: v0.2 (2026-12-01): investment-mode sizing added at the investor's request · v0.1 rules kept for the old trade rules · The rules here are enforced in `backend/app/risk/`. No
 agent, model or LLM can change them at runtime. Changes need an edit to this document, a version
 bump and a config migration that the investor approves.
 
@@ -12,6 +12,23 @@ bump and a config migration that the investor approves.
 | Instruments | Cash equities and ETFs only |
 | Leverage / margin / CFDs / options / short selling | **Prohibited** |
 | Order execution | Manual by the investor. The system never submits orders |
+
+## 1b. Investment mode (v0.2, used by the investment engine)
+
+The investor asked for portfolio-style decisions instead of short trades. Positions are sized as a
+share of the portfolio, and the downside is controlled by the thesis invalidation level:
+
+| Rule | Value |
+|---|---|
+| Position size | 20% (BUY) / 25% (STRONG BUY) of the portfolio, ×0.6 if volatility > 50% a year |
+| Max position | 30% (REDUCE suggested above 40%) |
+| Max loss if the thesis is invalidated | **3% of the portfolio per position** (size reduced to respect it) |
+| Max holdings | 5 |
+| Max sector weight | 50% |
+| Costs | shown when > 1% of the position; never the main reason to accept or reject an idea |
+
+This allows a larger loss per position than v0.1 (up to 3% instead of 0.5–1%), with fewer and
+longer-held positions. The investor approves every real trade manually.
 
 ## 2. Per-trade risk
 

@@ -20,6 +20,7 @@ from app.marketdata import calendars
 from app.marketdata.collector import QUOTE_INTERVAL, Collector, due_for_daily
 from app.marketdata.universe import MARKET_CALENDAR_MIC, MARKETS
 from app.marketdata.yahoo import YahooClient
+from app.intel.sec import SecClient, refresh as sec_refresh
 
 log = logging.getLogger("worker")
 HEARTBEAT_KEY = "heartbeat:collector"
@@ -63,6 +64,15 @@ def main() -> None:
                     res = collector.update_daily(market)
                     if res.status != "DOWN":
                         last_daily[market] = calendars.last_completed_session(MARKET_CALENDAR_MIC[market], now).day
+                if market == "US" and r.get("sec:last") != now.date().isoformat().encode():
+                    # Company financials and filings from the SEC (official, free), once a day.
+                    try:
+                        info = sec_refresh(get_engine(), SecClient(settings.sec_user_agent))
+                        r.set("sec:last", now.date().isoformat())
+                        log.info("SEC refresh: %s companies updated, missing %s", info["updated"], info["missing"][:10])
+                    except Exception:
+                        r.set("sec:last", now.date().isoformat())  # do not hammer the SEC: retry tomorrow
+                        log.exception("SEC refresh failed (will retry tomorrow)")
                 if now - last_quotes.get(market, datetime.min.replace(tzinfo=UTC)) >= QUOTE_INTERVAL:
                     collector.poll_quotes(market)
                     last_quotes[market] = now
