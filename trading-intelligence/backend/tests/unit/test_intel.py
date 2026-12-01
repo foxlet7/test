@@ -129,3 +129,18 @@ def test_unaffordable_stock_is_not_a_buy_for_a_small_account():
     d = decide(row(price=430.0, sma50=420.0, sma200=380.0, atr14=8.0, invalidation=400.0), BULL,
                PortfolioContext(881.0, 306.0, {}))
     assert d.decision == "WATCH" and any("costs more than" in r for r in d.risks)
+
+
+def test_names_are_shown_not_just_codes():
+    from datetime import date as D
+
+    from app.intel.explain import brief_text, display_name
+
+    assert display_name("2222", "Saudi Arabian Oil Company").startswith("Saudi Aramco")
+    assert display_name("4030", None).startswith("Bahri")
+    assert display_name("AAPL", "Apple Inc.") == "Apple (AAPL)"
+    rows = [(s, None, "WATCH", 70.0, "more people have been buying it", "the overall market is weak right now")
+            for s in ("2222", "4030", "4190")]
+    text = brief_text("SA", D(2026, 12, 1), MarketView(25, "falling", False, 30, 90, ["x"]), rows, [], 0)
+    assert "Saudi Aramco" in text and "Bahri" in text
+    assert text.count("the overall market is weak") == 1  # said once, not per stock

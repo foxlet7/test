@@ -151,14 +151,10 @@ class IntelEngine:
                         return r
             return (d.reasons[:1] or [""])[0]
 
-        def why(d):
-            good = best_reason(d)
-            if d.decision == "WATCH" and d.risks:
-                return (good + "; " if good else "") + "not yet: " + d.risks[-1]
-            return good or (d.risks[:1] or [""])[0]
-
-        ranked_rows = [(d.symbol, d.decision, d.score, why(d)) for d in ranked]
-        hold_rows = [(s, decs[s].decision, decs[s].score, decs[s].state_note) for s in sorted(held) if s in decs]
+        name = lambda s: df.loc[s, "name"] if s in df.index else None  # noqa: E731
+        ranked_rows = [(d.symbol, name(d.symbol), d.decision, d.score, best_reason(d),
+                        d.risks[-1] if d.decision == "WATCH" and d.risks else None) for d in ranked]
+        hold_rows = [(s, name(s), decs[s].decision, decs[s].score, decs[s].state_note) for s in sorted(held) if s in decs]
         brief = explain.brief_text(market, session.day, mv, ranked_rows, hold_rows, changes)
         self._enqueue(f"intel:brief:{market}:{session.day}", brief)
         log.info("intel %s %s: %d analysed, %d actionable", market, session.day, len(df), changes)

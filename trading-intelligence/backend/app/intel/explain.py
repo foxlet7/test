@@ -24,6 +24,32 @@ RELIABILITY = {
 }
 
 
+# Common names for Saudi stocks (English, Arabic), as investors know them.
+SAUDI_NAMES = {
+    "2222": "Saudi Aramco (أرامكو)", "1120": "Al Rajhi Bank (الراجحي)", "1180": "SNB (الأهلي)",
+    "2010": "SABIC (سابك)", "7010": "STC (اس تي سي)", "1150": "Alinma Bank (الإنماء)",
+    "1060": "Saudi Awwal Bank (ساب)", "1010": "Riyad Bank (بنك الرياض)", "2280": "Almarai (المراعي)",
+    "4190": "Jarir (جرير)", "1211": "Ma'aden (معادن)", "2082": "ACWA Power (أكوا باور)",
+    "4013": "Dr. Sulaiman Al Habib (سليمان الحبيب)", "7203": "Elm (علم)", "2020": "SABIC Agri-Nutrients (سابك للمغذيات)",
+    "1140": "Bank Albilad (البلاد)", "5110": "Saudi Electricity (الكهرباء)", "4280": "Kingdom Holding (المملكة)",
+    "2380": "Petro Rabigh (بترو رابغ)", "4030": "Bahri (البحري)",
+}
+_SUFFIXES = (", Inc.", " Inc.", ", Inc", " Corporation", " Corp.", " Company", " Incorporated", " plc", " PLC",
+             " N.V.", " S.A.", " Ltd.", " Limited", " Holdings", " Group", " & Co.", " Co.")
+
+
+def display_name(symbol: str, name: str | None) -> str:
+    """Short, familiar company name followed by the code, e.g. "Saudi Aramco (أرامكو) · 2222"."""
+    if symbol in SAUDI_NAMES:
+        return f"{SAUDI_NAMES[symbol]} · {symbol}"
+    n = (name or symbol).strip()
+    for suf in _SUFFIXES:
+        if n.endswith(suf):
+            n = n[: -len(suf)].rstrip(",")
+    n = n.replace("The ", "", 1) if n.startswith("The ") else n
+    return f"{n} ({symbol})" if n and n != symbol else symbol
+
+
 def _f(x, d=2):
     return "—" if x is None else f"{x:,.{d}f}"
 
@@ -67,10 +93,10 @@ def market_line(mv: MarketView) -> str:
 
 def decision_text(d: Decision, row, mv: MarketView, market: str, cur: str, calib: dict | None,
                   portfolio_value: float | None, fee_round_trip: float | None, holding=None) -> str:
-    sym, name = html.escape(d.symbol), html.escape(str(row.get("name") or d.symbol))
+    sym = html.escape(d.symbol)
     flag = "🇺🇸" if market == "US" else "🇸🇦"
     price = float(row["price"])
-    lines = [f"<b>{LABEL[d.decision]}: {name} ({sym})</b> {flag}",
+    lines = [f"<b>{LABEL[d.decision]}: {html.escape(display_name(d.symbol, row.get('name')))}</b> {flag}",
              f"Price: {_f(price)} {cur} · Rating: <b>{d.score:.0f}/100</b> (compared with the other stocks today)", ""]
 
     if d.decision in ("STRONG_BUY", "BUY", "WATCH"):
@@ -131,17 +157,26 @@ def decision_text(d: Decision, row, mv: MarketView, market: str, cur: str, calib
 
 
 def brief_text(market: str, session, mv: MarketView, ranked: list[tuple], holdings: list[tuple], changes: int) -> str:
+    """ranked: (symbol, name, decision, score, good_sign, why_not_yet); holdings: (symbol, name, decision, score, note)."""
     flag = "🇺🇸 US" if market == "US" else "🇸🇦 Saudi"
     lines = [f"<b>{flag} daily summary · {session:%a %d %b}</b>", market_line(mv)]
     if holdings:
         lines.append("\n<b>Your stocks</b>")
-        for sym, dec, score, note in holdings:
-            lines.append(f"{SHORT[dec]} {html.escape(sym)}: {html.escape(note or '')}")
+        for sym, name, dec, score, note in holdings:
+            lines.append(f"{SHORT[dec]} <b>{html.escape(display_name(sym, name))}</b>: {html.escape(note or '')}")
     lines.append("\n<b>Best stocks right now</b>")
     if not ranked:
         lines.append("Nothing good enough to buy today. Waiting is fine. Good chances will come.")
-    for sym, dec, score, why in ranked[:5]:
-        lines.append(f"{SHORT[dec]} {html.escape(sym)} ({score:.0f}/100): {html.escape(why)}")
+    shown = ranked[:5]
+    not_yet = {r[5] for r in shown if r[2] == "WATCH" and r[5]}
+    common = not_yet.pop() if len(not_yet) == 1 and all(r[2] == "WATCH" for r in shown) else None
+    for sym, name, dec, score, good, why_not in shown:
+        text = good or ""
+        if dec == "WATCH" and why_not and not common:
+            text += ("; " if text else "") + "not yet: " + why_not
+        lines.append(f"{SHORT[dec]} <b>{html.escape(display_name(sym, name))}</b>, {score:.0f}/100: {html.escape(text)}")
+    if common:
+        lines.append(f"\n👀 None of these is a buy yet, because {html.escape(common)}. I'll tell you when that changes.")
     lines.append("\n" + ("📩 I sent you separate messages about what to do." if changes else "✅ Nothing needs your action today."))
-    lines.append("For details on any stock, send /analyze and its symbol, e.g. /analyze 2222")
+    lines.append("For details on any stock, send /analyze and its code, e.g. /analyze 2222")
     return "\n".join(lines)
