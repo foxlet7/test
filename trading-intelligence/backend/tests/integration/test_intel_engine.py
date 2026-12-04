@@ -65,11 +65,12 @@ def test_daily_run_journal_brief_and_sell(setup):
         rows = dict(c.execute(text("SELECT s.symbol, d.decision FROM decisions d JOIN securities s ON s.id = d.security_id "
                                    "WHERE d.session = '2026-11-30' AND d.market = 'US'")).all())
         brief = c.execute(text("SELECT body FROM notifications WHERE dedup_key = 'intel:brief:US:2026-11-30'")).scalar()
-        sell = c.execute(text("SELECT body FROM notifications WHERE dedup_key = 'intel:US:2026-11-30:DOWNH'")).scalar()
+        separate = c.execute(text("SELECT count(*) FROM notifications WHERE dedup_key LIKE 'intel:US:2026-11-30:%'")).scalar()
     assert rows["DOWNH"] in ("SELL", "REDUCE")  # the held stock broke its trend
     assert rows["UPA"] in ("STRONG_BUY", "BUY", "WATCH")
     assert brief and "daily summary" in brief and "DOWNH" in brief
-    assert sell and ("Sell" in sell) and "not a guarantee" in sell
+    assert separate == 0  # simple mode: one summary, no separate messages
+    assert "To do today" in brief and ("Sell 2 shares of DOWNH" in brief or "Sell 1 share of DOWNH" in brief)
     with pytest.raises(Exception):  # the journal is append-only
         with get_engine().begin() as c:
             c.execute(text("UPDATE decisions SET decision = 'BUY'"))

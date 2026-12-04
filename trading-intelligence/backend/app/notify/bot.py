@@ -32,17 +32,16 @@ log = logging.getLogger("notifier")
 CODE_TTL = timedelta(hours=24)
 BIG_MOVE_PCT = Decimal("5")
 BOT_COMMANDS = [
-    ("brief", "Today's investment brief"),
-    ("analyze", "Full analysis of a stock: /analyze NVDA"),
-    ("cash", "Tell me your cash: /cash 306.78 USD"),
-    ("performance", "How past decisions turned out"),
+    ("brief", "Today's summary"),
+    ("analyze", "Details on a stock: /analyze aramco"),
     ("positions", "What I hold and my profit/loss"),
     ("bought", "Record a purchase: /bought NBIS 10 95.20"),
     ("sold", "Record a sale: /sold NBIS 10 101.50"),
-    ("stop", "Stop-loss alert: /stop NBIS 85"),
-    ("target", "Target alert: /target NBIS 120"),
+    ("stop", "Alert me at a sell level: /stop NBIS 85"),
+    ("target", "Alert me at a target: /target NBIS 120"),
     ("undo", "Cancel the last /bought or /sold"),
-    ("status", "System and market summary"),
+    ("cash", "Tell me your cash: /cash 306.78 USD"),
+    ("status", "Is the system running?"),
     ("help", "How to use this bot"),
 ]
 HEARTBEAT_STALE = timedelta(minutes=5)
@@ -290,7 +289,10 @@ class Bot:
 
     # ---------- the investor's own holdings ----------
     def watch_positions(self) -> None:
-        """Stop-loss / target / big-move alerts while a market is open, and a summary after each close."""
+        """Alerts only for the stop-loss and target levels the investor set (/stop, /target).
+
+        Kept deliberately quiet: daily advice comes in the one daily summary per market.
+        """
         now = self.now()
         with self.engine.connect() as c:
             pos = ledger.positions(c)
@@ -309,38 +311,15 @@ class Bot:
                 if stop and lp["ts"] > stop["created_at"] and price <= stop["price"]:
                     levels.mark_triggered(c, stop["id"], price)
                     queue.enqueue(c, f"level:{stop['id']}",
-                        f"🛑 <b>{sym} hit your stop-loss</b>\nPrice {fmt(price)} {cur} ≤ your stop {fmt(stop['price'])}.\n"
-                        f"Your plan says: sell to limit the loss.\nIf you sell in the Al Rajhi app, then send:\n"
+                        f"🛑 <b>{sym} fell to your sell level</b>\nPrice {fmt(price)} {cur}, your level was {fmt(stop['price'])}.\n"
+                        f"You planned to sell here to limit the loss.\nIf you sell in the Al Rajhi app, then send:\n"
                         f"<code>/sold {sym} {p.qty.normalize():f} PRICE</code>\n"
                         f"(Price from a free source, may be ~15 min delayed. Check the live price in your app.)")
                 if target and lp["ts"] > target["created_at"] and price >= target["price"]:
                     levels.mark_triggered(c, target["id"], price)
                     queue.enqueue(c, f"level:{target['id']}",
-                        f"🎯 <b>{sym} reached your target</b>\nPrice {fmt(price)} {cur} ≥ your target {fmt(target['price'])}.\n"
-                        f"Consider taking profit (all or part). If you sell, send:\n<code>/sold {sym} SHARES PRICE</code>")
-                if not stop:
-                    ps = protect.suggested_stop(c, p.security_id, p.opened_at)
-                    if ps and price <= Decimal(str(ps)):
-                        queue.enqueue(c, f"protect:{p.security_id}:{now:%Y%m%d}",
-                            f"🔴 <b>Consider selling {sym}</b>\nThe price ({fmt(price)} {cur}) fell below its safety level "
-                            f"{fmt(Decimal(str(ps)))}. Its rise seems to be over, and selling now limits further losses.\n"
-                            f"If you sell in the Al Rajhi app, then send <code>/sold {sym} {p.qty.normalize():f} PRICE</code>.\n"
-                            "(My prices can be ~15 minutes late, so check the price in your app first.)")
-                if lp.get("prev_close"):
-                    chg = (price / lp["prev_close"] - 1) * 100
-                    if abs(chg) >= BIG_MOVE_PCT:
-                        direction = "down" if chg < 0 else "up"
-                        icon = "📉" if chg < 0 else "📈"
-                        queue.enqueue(c, f"move:{p.security_id}:{direction}:{now:%Y%m%d}",
-                            f"{icon} <b>{sym} is {direction} {abs(chg):.1f}% today</b> ({fmt(price)} {cur}).\n"
-                            "No action needed unless it reaches your stop-loss or target. /positions for details.")
-            # After-close summary, once per session per market that you hold.
-            for market in {market_of(p.mic) for p in pos}:
-                s = calendars.last_completed_session(MARKET_CALENDAR_MIC[market], now, settle=timedelta(minutes=60))
-                if s and now - s.close < timedelta(hours=12):
-                    key = f"summary:{market}:{s.day}"
-                    title = f"{'🇺🇸 US' if market == 'US' else '🇸🇦 Saudi'} market closed: your holdings"
-                    queue.enqueue(c, key, self.commands.positions_text(title))
+                        f"🎯 <b>{sym} reached your target</b>\nPrice {fmt(price)} {cur}, your target was {fmt(target['price'])}.\n"
+                        f"Consider selling some or all to take the profit. If you sell, send:\n<code>/sold {sym} SHARES PRICE</code>")
 
     def run_signals(self) -> None:
         # The old S2 breakout scan is retired (superseded by the investment engine); open practice

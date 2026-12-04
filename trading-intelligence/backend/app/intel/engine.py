@@ -126,18 +126,22 @@ class IntelEngine:
                      "th": json.dumps({"reasons": d.reasons, "risks": d.risks, "note": d.state_note,
                                        "market": {"score": mv.score, "regime": mv.regime}})})
 
-        # actionable changes -> detailed messages (fewer, better)
-        changes = 0
+        # Simple mode: no separate messages. Everything that needs action goes into the one daily summary.
+        name = lambda s: df.loc[s, "name"] if s in df.index else None  # noqa: E731
+        todo = []
+        for s in sorted(held):
+            d = decs.get(s)
+            if d and s in df.index and d.decision in ("SELL", "REDUCE"):
+                h = pf.holdings[s]
+                n = h.qty if d.decision == "SELL" else max(1, int(h.qty // 2))
+                todo.append(f"Sell {n:g} share{'s' if n != 1 else ''} of {explain.display_name(s, name(s))}: {d.state_note}")
         new_ideas = sorted([d for s, d in decs.items() if s in df.index and not d.held and d.decision in ACTION
                             and prev.get(s) not in ACTION], key=lambda d: (d.decision != "STRONG_BUY", -d.score))
-        for d in new_ideas[:MAX_NEW_IDEAS_PER_DAY]:
-            self._enqueue(f"intel:{market}:{session.day}:{d.symbol}", self._detail(d, df, mv, market, pf, cal))
-            changes += 1
-        for s in held:
-            d = decs.get(s)
-            if d and s in df.index and d.decision in ("SELL", "REDUCE") and prev.get(s) != d.decision:
-                self._enqueue(f"intel:{market}:{session.day}:{s}", self._detail(d, df, mv, market, pf, cal))
-                changes += 1
+        for d in new_ideas[:2]:
+            px = float(df.loc[d.symbol, "price"])
+            todo.append(f"New buy idea: {explain.display_name(d.symbol, name(d.symbol))} at about {px:,.2f} "
+                        f"(details: /analyze {d.symbol})")
+        changes = len(todo)
 
         # daily brief
         order = {"STRONG_BUY": 0, "BUY": 1, "WATCH": 2}
@@ -151,11 +155,15 @@ class IntelEngine:
                         return r
             return (d.reasons[:1] or [""])[0]
 
-        name = lambda s: df.loc[s, "name"] if s in df.index else None  # noqa: E731
         ranked_rows = [(d.symbol, name(d.symbol), d.decision, d.score, best_reason(d),
                         d.risks[-1] if d.decision == "WATCH" and d.risks else None) for d in ranked]
-        hold_rows = [(s, name(s), decs[s].decision, decs[s].score, decs[s].state_note) for s in sorted(held) if s in decs]
-        brief = explain.brief_text(market, session.day, mv, ranked_rows, hold_rows, changes)
+        hold_rows = []
+        for s in sorted(held):
+            if s in decs and s in df.index:
+                h = pf.holdings[s]
+                gain = float(df.loc[s, "price"]) / h.avg_cost - 1 if h.avg_cost else 0.0
+                hold_rows.append((s, name(s), decs[s].decision, decs[s].score, decs[s].state_note, gain))
+        brief = explain.brief_text(market, session.day, mv, ranked_rows, hold_rows, todo)
         self._enqueue(f"intel:brief:{market}:{session.day}", brief)
         log.info("intel %s %s: %d analysed, %d actionable", market, session.day, len(df), changes)
         return f"{len(df)} analysed, {changes} actionable"

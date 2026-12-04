@@ -156,14 +156,25 @@ def decision_text(d: Decision, row, mv: MarketView, market: str, cur: str, calib
     return "\n".join(lines)
 
 
-def brief_text(market: str, session, mv: MarketView, ranked: list[tuple], holdings: list[tuple], changes: int) -> str:
-    """ranked: (symbol, name, decision, score, good_sign, why_not_yet); holdings: (symbol, name, decision, score, note)."""
+def brief_text(market: str, session, mv: MarketView, ranked: list[tuple], holdings: list[tuple], todo: list[str]) -> str:
+    """The one daily message per market.
+
+    ranked: (symbol, name, decision, score, good_sign, why_not_yet)
+    holdings: (symbol, name, decision, score, note, gain)
+    todo: plain sentences of what to do today (empty = nothing to do)
+    """
     flag = "🇺🇸 US" if market == "US" else "🇸🇦 Saudi"
     lines = [f"<b>{flag} daily summary · {session:%a %d %b}</b>", market_line(mv)]
+    lines.append("\n<b>👉 To do today</b>")
+    if todo:
+        lines += [f"• {html.escape(t)}" for t in todo]
+    else:
+        lines.append("Nothing. ✅")
     if holdings:
         lines.append("\n<b>Your stocks</b>")
-        for sym, name, dec, score, note in holdings:
-            lines.append(f"{SHORT[dec]} <b>{html.escape(display_name(sym, name))}</b>: {html.escape(note or '')}")
+        for sym, name, dec, score, note, gain in holdings:
+            lines.append(f"{SHORT[dec]} <b>{html.escape(display_name(sym, name))}</b> "
+                         f"({'up' if gain >= 0 else 'down'} {abs(gain):.1%}): {html.escape(note or '')}")
     lines.append("\n<b>Best stocks right now</b>")
     if not ranked:
         lines.append("Nothing good enough to buy today. Waiting is fine. Good chances will come.")
@@ -176,7 +187,6 @@ def brief_text(market: str, session, mv: MarketView, ranked: list[tuple], holdin
             text += ("; " if text else "") + "not yet: " + why_not
         lines.append(f"{SHORT[dec]} <b>{html.escape(display_name(sym, name))}</b>, {score:.0f}/100: {html.escape(text)}")
     if common:
-        lines.append(f"\n👀 None of these is a buy yet, because {html.escape(common)}. I'll tell you when that changes.")
-    lines.append("\n" + ("📩 I sent you separate messages about what to do." if changes else "✅ Nothing needs your action today."))
-    lines.append("For details on any stock, send /analyze and its code, e.g. /analyze 2222")
+        lines.append(f"👀 None of these is a buy yet, because {html.escape(common)}.")
+    lines.append("\nDetails on any stock: /analyze followed by its name, e.g. /analyze aramco")
     return "\n".join(lines)

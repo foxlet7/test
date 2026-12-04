@@ -157,9 +157,5 @@ def test_simulated_monday(capsys):
     assert "back online" in text_all
     assert text_all.count("Recorded:") == 5  # 4 buys + the NBIS sale
     assert "only hold 15" in text_all  # cannot sell 50 CRWV
-    assert "hit your stop-loss" in text_all and text_all.count("hit your stop-loss") == 1
-    assert "INTC is up" in text_all and text_all.count("INTC is up") == 1
-    assert "market closed: your holdings" in text_all and text_all.count("market closed") == 1
-    after_close = text_all.split("market closed")[-1]
-    assert "<b>NBIS</b>" not in after_close  # sold, no longer listed as a holding
-    assert "Realized from sales: −" in after_close  # the NBIS loss is shown
+    assert text_all.count("fell to your sell level") == 1
+    assert "is up" not in text_all and "market closed" not in text_all  # simple mode: no move alerts, no extra summary

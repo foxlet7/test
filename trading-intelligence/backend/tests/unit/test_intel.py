@@ -141,6 +141,6 @@ def test_names_are_shown_not_just_codes():
     assert display_name("AAPL", "Apple Inc.") == "Apple (AAPL)"
     rows = [(s, None, "WATCH", 70.0, "more people have been buying it", "the overall market is weak right now")
             for s in ("2222", "4030", "4190")]
-    text = brief_text("SA", D(2026, 12, 1), MarketView(25, "falling", False, 30, 90, ["x"]), rows, [], 0)
+    text = brief_text("SA", D(2026, 12, 1), MarketView(25, "falling", False, 30, 90, ["x"]), rows, [], [])
     assert "Saudi Aramco" in text and "Bahri" in text
     assert text.count("the overall market is weak") == 1  # said once, not per stock
